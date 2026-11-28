@@ -55,7 +55,9 @@ jobs:
           apk="out/downbeat-${{ steps.version.outputs.name }}.apk"
           cp app/build/outputs/apk/release/app-release.apk "$apk"
           apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
-          actual=$("$apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          "$apksigner" verify --print-certs "$apk" > apksigner.txt 2>&1 || true
+          cat apksigner.txt
+          actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' apksigner.txt | tr -d '[:space:]')
           echo "Certificate SHA-256: $actual"
           if [ "$actual" != "$EXPECTED_CERT_SHA256" ]; then
             echo "The APK is not signed with the Downbeat release key. Stopping." >&2
