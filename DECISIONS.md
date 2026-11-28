@@ -394,3 +394,8 @@
 - **Context**: The release key was created in `C:\keystore`; the owner supplied its public SHA-256 fingerprint.
 - **Decision**: `release.yml` compares the built APK's signer certificate SHA-256 with a pinned value (`EXPECTED_CERT_SHA256`) and stops before publishing if they differ, as the owner's other projects do. The fingerprint is public (visible in every signed APK), so it is stored in the workflow.
 - **Impact**: `.github/workflows/release.yml`, `docs/release.md`, `WORKSPACE.md`. If the key is ever replaced (it must not be), this value must change with it.
+
+### 2026-11-28, v1.0.0 published
+- **Context**: The owner said "publish it". The first three release runs failed at the new certificate check, before publishing anything, because of script bugs: several build-tools versions on the runner, then different wording in the runner's apksigner output ("V2 Signer: ..."). The certificate fingerprint matched the pinned value every time.
+- **Decision**: Fixed the script, then deleted and recreated the `v1.0.0` tag on the fixed commit. Safe only because no release existed for the earlier attempts; a tag with a published release must never be moved (use a new version instead).
+- **Impact**: v1.0.0 is public: `downbeat-1.0.0.apk` and `SHA256SUMS.txt` at https://github.com/feerlessleadr/downbeat/releases/tag/v1.0.0. The tag now points at the commit that fixed the workflow.
