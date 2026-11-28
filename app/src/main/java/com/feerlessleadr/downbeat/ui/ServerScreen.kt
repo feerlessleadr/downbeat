@@ -9,6 +9,7 @@ import androidx.compose.ui.res.painterResource
 import com.feerlessleadr.downbeat.R
 import com.feerlessleadr.downbeat.data.ServerController
 import com.feerlessleadr.downbeat.data.TextResult
+import com.feerlessleadr.downbeat.data.UserRules
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -111,6 +112,9 @@ fun ServerScreen(repo: MusicRepository, onBack: () -> Unit) {
     var taskLog by remember { mutableStateOf<String?>(null) }
     var selectedToken by remember { mutableStateOf<AuthToken?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
+    var myId by remember { mutableStateOf<String?>(null) }
+    var selectedUser by remember { mutableStateOf<AdminUser?>(null) }
+    var showAddUser by remember { mutableStateOf(false) }
 
     /** Runs one admin action, says what happened, and reads everything back shortly after. */
     fun act(success: String, call: suspend () -> String?) {
@@ -133,6 +137,7 @@ fun ServerScreen(repo: MusicRepository, onBack: () -> Unit) {
         tasks.fill(api) { it.backgroundTasks() }
         users.fill(api) { it.adminUsers() }
         tokens.fill(api) { it.tokens() }
+        myId = controller.whoAmI()
     }
     val busy = about.loading || tasks.loading || users.loading || tokens.loading
 
@@ -160,42 +165,21 @@ fun ServerScreen(repo: MusicRepository, onBack: () -> Unit) {
                 }
             }
 
-            // Tasks
-            item { SectionTitle("Background tasks" + (tasks.value?.let { " (${it.size})" } ?: "")) }
-            item {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
-                    Text(
-                        "Tap a task to run it, stop it, retry it, switch its schedule or read its log.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
-                        OutlinedButton(onClick = { act("Library sync started. It runs in the background.") { controller.syncAllLibraries() } }, enabled = !acting) { Text("Sync all libraries") }
-                        OutlinedButton(onClick = { confirmClear = true }, enabled = !acting) { Text("Clear finished") }
-                    }
-                }
-            }
-            item {
-                Part(tasks, emptyText = "No tasks.") { list ->
-                    list.forEach { t ->
-                        Row(Modifier.fillMaxWidth().clickable { selectedTask = t }.padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(t.name.ifBlank { t.id }, style = MaterialTheme.typography.titleSmall)
-                                Text(taskSummary(t), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                taskError(t)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-                            }
-                            Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        HorizontalDivider()
-                    }
-                }
-            }
-
             // Users
             item { SectionTitle("Users" + (users.value?.let { " (${it.size})" } ?: "")) }
             item {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+                    Text(
+                        "Tap a user to turn the account on or off, change the role, set a new password or delete it.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedButton(onClick = { showAddUser = true }, enabled = !acting, modifier = Modifier.padding(vertical = 8.dp)) { Text("Add a user") }
+                }
+            }
+            item {
                 Part(users, emptyText = "No users.") { list ->
                     list.forEach { u ->
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().clickable { selectedUser = u }.padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(u.displayName?.takeIf { it.isNotBlank() } ?: u.username, style = MaterialTheme.typography.titleSmall)
                                 Text(
@@ -203,7 +187,9 @@ fun ServerScreen(repo: MusicRepository, onBack: () -> Unit) {
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            if (!u.enabled) Text("Disabled", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
+                            if (UserRules.isSelf(u, myId)) Text("You", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 8.dp))
+                            if (!u.enabled) Text("Disabled", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(end = 4.dp))
+                            Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         HorizontalDivider()
                     }
@@ -234,6 +220,36 @@ fun ServerScreen(repo: MusicRepository, onBack: () -> Unit) {
                                     (t.expiresAt?.let { " · expires ${formatWhen(it)}" } ?: ""),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                        }
+                        HorizontalDivider()
+                    }
+                }
+            }
+
+            // Tasks
+            item { SectionTitle("Background tasks" + (tasks.value?.let { " (${it.size})" } ?: "")) }
+            item {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+                    Text(
+                        "Tap a task to run it, stop it, retry it, switch its schedule or read its log.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
+                        OutlinedButton(onClick = { act("Library sync started. It runs in the background.") { controller.syncAllLibraries() } }, enabled = !acting) { Text("Sync all libraries") }
+                        OutlinedButton(onClick = { confirmClear = true }, enabled = !acting) { Text("Clear finished") }
+                    }
+                }
+            }
+            item {
+                Part(tasks, emptyText = "No tasks.") { list ->
+                    list.forEach { t ->
+                        Row(Modifier.fillMaxWidth().clickable { selectedTask = t }.padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(t.name.ifBlank { t.id }, style = MaterialTheme.typography.titleSmall)
+                                Text(taskSummary(t), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                taskError(t)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                            }
+                            Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         HorizontalDivider()
                     }
@@ -341,6 +357,27 @@ fun ServerScreen(repo: MusicRepository, onBack: () -> Unit) {
                 }) { Text("Revoke", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { selectedToken = null }) { Text("Cancel") } },
+        )
+    }
+
+    val allUsers = users.value.orEmpty()
+    selectedUser?.let { u ->
+        UserActionsDialog(
+            user = u, myUserId = myId, users = allUsers,
+            onTurnOn = { selectedUser = null; act("Account turned on.") { controller.turnUserOn(u.userId) } },
+            onTurnOff = { selectedUser = null; act("Account turned off.") { controller.turnUserOff(u.userId) } },
+            roleChoices = UserRules.roleChoices(allUsers),
+            onSetRole = { role -> selectedUser = null; act("Role changed.") { controller.setUserRole(u.userId, role) } },
+            onSetPassword = { pw -> selectedUser = null; act("New password saved.") { controller.setUserPassword(u.userId, pw) } },
+            onDelete = { selectedUser = null; act("Account deleted.") { controller.deleteUser(u.userId) } },
+            onClose = { selectedUser = null },
+        )
+    }
+    if (showAddUser) {
+        AddUserDialog(
+            roles = UserRules.roleChoices(allUsers),
+            onCreate = { name, pw, role, shown -> showAddUser = false; act("User added.") { controller.createUser(name, pw, role, shown) } },
+            onClose = { showAddUser = false },
         )
     }
 

@@ -236,6 +236,31 @@ class MaApi(private val client: MaClient) {
 
     suspend fun adminUsers(): List<AdminUser> = list(AdminUser.serializer(), "auth/users")
 
+    /** The account the app is signed in as (`auth/me`). */
+    suspend fun currentUser(): AdminUser =
+        one(AdminUser.serializer(), "auth/me", args { }) ?: throw MaException(null, "The server did not say who is signed in.")
+
+    suspend fun createUser(username: String, password: String, role: String?, displayName: String?) = run(
+        "auth/user/create",
+        args {
+            put("username", username)
+            put("password", password)
+            if (!role.isNullOrBlank()) put("role", role)
+            if (!displayName.isNullOrBlank()) put("display_name", displayName)
+        },
+    )
+
+    suspend fun setUserRole(userId: String, role: String) = run("auth/user/update", args { put("user_id", userId); put("role", role) })
+
+    suspend fun setUserPassword(userId: String, password: String) =
+        run("auth/user/update", args { put("user_id", userId); put("password", password) })
+
+    suspend fun enableUser(userId: String) = run("auth/user/enable", args { put("user_id", userId) })
+
+    suspend fun disableUser(userId: String) = run("auth/user/disable", args { put("user_id", userId) })
+
+    suspend fun deleteUser(userId: String) = run("auth/user/delete", args { put("user_id", userId) })
+
     suspend fun backgroundTasks(): List<BackgroundTask> = list(BackgroundTask.serializer(), "tasks/list")
 
     /** Queues a task to run next. */

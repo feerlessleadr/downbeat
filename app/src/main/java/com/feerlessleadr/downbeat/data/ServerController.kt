@@ -24,6 +24,29 @@ class ServerController(private val repo: MusicRepository) {
     suspend fun syncAllLibraries(): String? = run { it.syncAllLibraries() }
     suspend fun revokeToken(tokenId: String): String? = run { it.revokeToken(tokenId) }
 
+    // ---- Users. The safety rules (own account, last administrator) are in UserRules and are checked by the screen. ----
+
+    suspend fun createUser(username: String, password: String, role: String?, displayName: String?): String? =
+        run { it.createUser(username.trim(), password, role, displayName?.trim()) }
+
+    suspend fun setUserRole(userId: String, role: String): String? = run { it.setUserRole(userId, role) }
+    suspend fun setUserPassword(userId: String, password: String): String? = run { it.setUserPassword(userId, password) }
+    suspend fun turnUserOn(userId: String): String? = run { it.enableUser(userId) }
+    suspend fun turnUserOff(userId: String): String? = run { it.disableUser(userId) }
+    suspend fun deleteUser(userId: String): String? = run { it.deleteUser(userId) }
+
+    /** Who this app is signed in as, for the safety rules; null when it could not be read. */
+    suspend fun whoAmI(): String? {
+        val api = repo.api ?: return null
+        return try {
+            api.currentUser().userId
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     suspend fun taskLog(id: String): TextResult {
         val api = repo.api ?: return TextResult.Failed("Not connected to the server.")
         return try {

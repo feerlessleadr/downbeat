@@ -85,6 +85,10 @@
 - Slice 3 (settings form) pushed as `a3cebf5` and confirmed on the phone.
 - Slice 4 (add a provider) pushed as `e38b964`; M6 is done pending the owner's own tests of adding a real provider.
 
-## M7 server admin: slice 1 pushed as `c387e3f` and confirmed on the phone; slice 2 (actions) built, 192 tests pass, not yet tried on a phone, uncommitted
+## M7 server admin: slices 1 and 2 pushed (`c387e3f`, `7e981a0`) and confirmed on the phone; slice 3 (users) built, 205 tests pass, not yet tried on a phone, uncommitted
 - Research in `docs/server-admin-research.md`. Settings now has a "Server" row (administrators) showing: this server, background tasks, users, access tokens (this phone marked) and the log on demand. Read-only. To verify on the phone: each section against the web UI, and what any section says if it cannot be read.
 - Slice 2: tap a task (Run now, Stop, Retry, schedule on or off, Show its log), "Sync all libraries", "Clear finished", tap a token to revoke it (box warns for this phone's own), "Share these lines" for the log. To verify: Show its log, Clear finished, the revoke box then Cancel; Run now and Sync all libraries start real work.
+- 2026-11-28 (owner, after creating a test user): added a show/hide eye on password fields, joined role buttons with the chosen one highlighted, and moved Background tasks to just above the log (built, not yet retested).
+- 2026-11-28 (owner): tapping a user now opens a bottom sheet (avatar, status pills, grouped actions, separate Delete). Built, tests pass, not yet tried on the phone. Test with "downbeat-test" only: check the pills, the Account on switch, Role, Set a new password, and that your own row shows a lock note and no risky actions.
+- 2026-11-28 (owner): Role, Set a new password and Delete now open inside the same sheet (Back, title, button) instead of the old dialogs. Built, tests pass, not yet tried on the phone.
+- Slice 3: tap a user for Turn on or off, Change role, Set a new password, Delete; "Add a user"; your own account and the only administrator are protected (the box says why). To verify with a throwaway account only: create "downbeat-test", try each action, delete it. Check that your own row says "You" and offers no risky action.
