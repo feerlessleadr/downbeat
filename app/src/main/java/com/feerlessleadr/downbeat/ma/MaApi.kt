@@ -306,6 +306,35 @@ class MaApi(private val client: MaClient) {
         },
     )
 
+    // ---- Player settings (administrators): config/players/*, the same form model as providers. ----
+
+    /** Every player the server knows, including turned-off and unavailable ones (so a stale one can be forgotten). */
+    suspend fun playerConfigs(): List<PlayerConfig> = list(
+        PlayerConfig.serializer(), "config/players",
+        args { put("include_values", false); put("include_unavailable", true); put("include_disabled", true) },
+    )
+
+    suspend fun playerEntries(playerId: String): List<ConfigEntry> =
+        list(ConfigEntry.serializer(), "config/players/get_entries", args { put("player_id", playerId) })
+
+    /** Saves changed settings of one player. Only the keys in [values] are sent. */
+    suspend fun savePlayerValues(playerId: String, values: Map<String, JsonElement?>) = run(
+        "config/players/save",
+        args {
+            put("player_id", playerId)
+            put("values", buildJsonObject { values.forEach { (k, v) -> put(k, v ?: JsonNull) } })
+        },
+    )
+
+    /** Turns a player on or off with `enabled` among the values. Callers read the list back to check it took. */
+    suspend fun setPlayerEnabled(playerId: String, enabled: Boolean) = savePlayerValues(playerId, mapOf("enabled" to JsonPrimitive(enabled)))
+
+    suspend fun invokePlayerAction(playerId: String, action: String): JsonElement =
+        client.call("config/players/invoke_action", args { put("player_id", playerId); put("action", action) })
+
+    /** Forgets a player's saved settings. A player that is still on the network may appear again. */
+    suspend fun forgetPlayer(playerId: String) = run("config/players/remove", args { put("player_id", playerId) })
+
     /** Starts a library sync for one music provider instance. */
     suspend fun syncProvider(instanceId: String) =
         run("music/sync", args { put("providers", JsonArray(listOf(JsonPrimitive(instanceId)))) })

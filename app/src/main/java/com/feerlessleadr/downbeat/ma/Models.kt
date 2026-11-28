@@ -210,6 +210,19 @@ data class ProviderConfig(
     @SerialName("last_error") val lastError: ProviderError? = null,
 )
 
+/** One player's saved configuration (`config/players`). */
+@Serializable
+data class PlayerConfig(
+    @SerialName("player_id") val playerId: String,
+    val provider: String = "",
+    val enabled: Boolean = true,
+    val name: String? = null,
+    @SerialName("default_name") val defaultName: String? = null,
+    @SerialName("player_type") val playerType: String? = null,
+) {
+    val displayName: String get() = name?.takeIf { it.isNotBlank() } ?: defaultName?.takeIf { it.isNotBlank() } ?: playerId
+}
+
 /** A kind of provider that can be added (`providers/manifests`). */
 @Serializable
 data class ProviderManifest(

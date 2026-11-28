@@ -34,6 +34,14 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,6 +68,7 @@ import com.feerlessleadr.downbeat.ma.AdminUser
 import com.feerlessleadr.downbeat.ma.AuthToken
 import com.feerlessleadr.downbeat.ma.BackgroundTask
 import com.feerlessleadr.downbeat.ma.MaApi
+import com.feerlessleadr.downbeat.ma.PlayerConfig
 import com.feerlessleadr.downbeat.ma.ServerAbout
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -100,6 +109,9 @@ fun ServerScreen(repo: MusicRepository, onBack: () -> Unit) {
     val tasks = remember { Part<List<BackgroundTask>>() }
     val users = remember { Part<List<AdminUser>>() }
     val tokens = remember { Part<List<AuthToken>>() }
+    val players = remember { Part<List<PlayerConfig>>() }
+    var selectedPlayer by remember { mutableStateOf<PlayerConfig?>(null) }
+    var editingPlayer by remember { mutableStateOf<PlayerConfig?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
     var log by remember { mutableStateOf<String?>(null) }
     var logLoading by remember { mutableStateOf(false) }
@@ -137,10 +149,13 @@ fun ServerScreen(repo: MusicRepository, onBack: () -> Unit) {
         tasks.fill(api) { it.backgroundTasks() }
         users.fill(api) { it.adminUsers() }
         tokens.fill(api) { it.tokens() }
+        players.fill(api) { it.playerConfigs() }
         myId = controller.whoAmI()
     }
-    val busy = about.loading || tasks.loading || users.loading || tokens.loading
+    val busy = about.loading || tasks.loading || users.loading || tokens.loading || players.loading
 
+
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
@@ -189,6 +204,34 @@ fun ServerScreen(repo: MusicRepository, onBack: () -> Unit) {
                             }
                             if (UserRules.isSelf(u, myId)) Text("You", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 8.dp))
                             if (!u.enabled) Text("Disabled", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(end = 4.dp))
+                            Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        HorizontalDivider()
+                    }
+                }
+            }
+
+            // Players
+            item { SectionTitle("Players" + (players.value?.let { " (${it.size})" } ?: "")) }
+            item {
+                Text(
+                    "Tap a player to turn it on or off, change its settings or forget it.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                )
+            }
+            item {
+                Part(players, emptyText = "No players.") { list ->
+                    list.sortedWith(compareByDescending<PlayerConfig> { it.enabled }.thenBy { it.displayName.lowercase() }).forEach { p ->
+                        Row(Modifier.fillMaxWidth().clickable { selectedPlayer = p }.padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(p.displayName, style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    p.provider.replace('_', ' ').replaceFirstChar { it.uppercase() },
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            if (!p.enabled) Text("Off", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(end = 4.dp))
                             Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         HorizontalDivider()
@@ -373,6 +416,16 @@ fun ServerScreen(repo: MusicRepository, onBack: () -> Unit) {
             onClose = { selectedUser = null },
         )
     }
+    selectedPlayer?.let { p ->
+        PlayerSheet(
+            player = p,
+            onTurnOn = { selectedPlayer = null; act("Player turned on.") { controller.turnPlayerOn(p.playerId) } },
+            onTurnOff = { selectedPlayer = null; act("Player turned off.") { controller.turnPlayerOff(p.playerId) } },
+            onSettings = { selectedPlayer = null; editingPlayer = p },
+            onForget = { selectedPlayer = null; act("Player forgotten.") { controller.forgetPlayer(p.playerId) } },
+            onClose = { selectedPlayer = null },
+        )
+    }
     if (showAddUser) {
         AddUserDialog(
             roles = UserRules.roleChoices(allUsers),
@@ -389,6 +442,30 @@ fun ServerScreen(repo: MusicRepository, onBack: () -> Unit) {
             confirmButton = { TextButton(onClick = { confirmClear = false; act("Cleared.") { controller.clearFinishedTasks() } }) { Text("Clear") } },
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
         )
+    }
+    }
+    // A player's settings form slides over the screen while it is open.
+    val lastEditing = remember { mutableStateOf<PlayerConfig?>(null) }
+    if (editingPlayer != null) lastEditing.value = editingPlayer
+    AnimatedVisibility(
+        visible = editingPlayer != null,
+        enter = slideInHorizontally(tween(280)) { it / 3 } + fadeIn(tween(280)),
+        exit = slideOutHorizontally(tween(220)) { it / 3 } + fadeOut(tween(220)),
+    ) {
+        lastEditing.value?.let { p ->
+            Surface(Modifier.fillMaxSize()) {
+                BackHandler(enabled = editingPlayer != null) { editingPlayer = null; selectedPlayer = p }
+                ConfigEditScreen(
+                    name = p.displayName, key = p.playerId,
+                    load = { controller.playerEntries(p.playerId) },
+                    saveValues = { controller.savePlayer(p.playerId, it) },
+                    invoke = { controller.playerAction(p.playerId, it) },
+                    reload = { },
+                    onBack = { editingPlayer = null; selectedPlayer = p },
+                    onSaved = { editingPlayer = null; message = "Saved."; refresh++ },
+                )
+            }
+        }
     }
     }
 }

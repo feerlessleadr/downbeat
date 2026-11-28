@@ -14,6 +14,15 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
@@ -123,7 +132,11 @@ fun UserActionsDialog(
     val why = UserRules.whyNot(user, myUserId, users)
     val canToggle = UserRules.canTurnOn(user) || UserRules.canTurnOff(user, myUserId, users)
     val line = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-    ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetScope = rememberCoroutineScope()
+    fun closeThen(action: () -> Unit) { sheetScope.launch { sheetState.hide() }.invokeOnCompletion { action() } }
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = sheetState) {
+        BackHandler(enabled = page != UserPage.Main) { page = UserPage.Main }
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState())) {
             // Header: avatar, name, username, pills, joined date.
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -158,11 +171,15 @@ fun UserActionsDialog(
             }
             Spacer(Modifier.height(16.dp))
 
-            when (page) {
-                UserPage.Role -> RolePage(user, roleChoices, onBack = { page = UserPage.Main }, onSave = onSetRole)
-                UserPage.Password -> PasswordPage(onBack = { page = UserPage.Main }, onSave = onSetPassword)
-                UserPage.Delete -> DeletePage(user, onBack = { page = UserPage.Main }, onConfirm = onDelete)
-                UserPage.Main -> {
+            AnimatedContent(
+                targetState = page,
+                transitionSpec = { (fadeIn(tween(220, delayMillis = 90)) togetherWith fadeOut(tween(90))).using(SizeTransform(clip = false)) },
+                label = "userPage",
+            ) { shown -> when (shown) {
+                UserPage.Role -> RolePage(user, roleChoices, onBack = { page = UserPage.Main }, onSave = { r -> closeThen { onSetRole(r) } })
+                UserPage.Password -> PasswordPage(onBack = { page = UserPage.Main }, onSave = { pw -> closeThen { onSetPassword(pw) } })
+                UserPage.Delete -> DeletePage(user, onBack = { page = UserPage.Main }, onConfirm = { closeThen(onDelete) })
+                UserPage.Main -> Column {
             // Why something is missing.
             why?.let {
                 Row(
@@ -182,9 +199,9 @@ fun UserActionsDialog(
                         SheetRow(
                             icon = R.drawable.ic_power, title = "Account on",
                             subtitle = if (user.enabled) "This person can sign in" else "Turned off: this person cannot sign in",
-                            onClick = { if (user.enabled) onTurnOff() else onTurnOn() },
+                            onClick = { closeThen { if (user.enabled) onTurnOff() else onTurnOn() } },
                             trailing = {
-                                Switch(checked = user.enabled, onCheckedChange = { on -> if (on) onTurnOn() else onTurnOff() })
+                                Switch(checked = user.enabled, onCheckedChange = { on -> closeThen { if (on) onTurnOn() else onTurnOff() } })
                             },
                         )
                         HorizontalDivider(Modifier.padding(start = 54.dp), color = line)
@@ -215,6 +232,7 @@ fun UserActionsDialog(
             }
                 }
             }
+            }
         }
     }
 }
@@ -222,7 +240,7 @@ fun UserActionsDialog(
 private enum class UserPage { Main, Role, Password, Delete }
 
 @Composable
-private fun PageTop(title: String, onBack: () -> Unit) {
+internal fun PageTop(title: String, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         TextButton(onClick = onBack) {
             Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, modifier = Modifier.size(18.dp).rotate(180f))
@@ -274,7 +292,7 @@ private fun DeletePage(user: AdminUser, onBack: () -> Unit, onConfirm: () -> Uni
 }
 
 @Composable
-private fun SheetRow(
+internal fun SheetRow(
     icon: Int,
     title: String,
     subtitle: String,
@@ -297,12 +315,12 @@ private fun SheetRow(
 }
 
 @Composable
-private fun Chevron() {
+internal fun Chevron() {
     Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
-private fun Pill(text: String, container: Color, content: Color) {
+internal fun Pill(text: String, container: Color, content: Color) {
     Text(
         text, style = MaterialTheme.typography.labelMedium, color = content,
         modifier = Modifier.clip(RoundedCornerShape(50)).background(container).padding(horizontal = 10.dp, vertical = 3.dp),

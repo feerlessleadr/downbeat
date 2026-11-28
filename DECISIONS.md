@@ -310,3 +310,25 @@
 - **Context**: Role and password still opened the old dialogs after the sheet closed; the owner wanted one consistent flow.
 - **Decision**: Role, Set a new password and Delete are now pages inside the same sheet (Back link, title, one clear button). Saving closes the sheet and the result shows in the usual message. The old role/password/delete dialogs were removed.
 - **Impact**: `ServerUsersUi.kt` (`UserActionsDialog` now takes `roleChoices`, `onSetRole`, `onSetPassword`), `ServerScreen.kt` (dialog state removed).
+
+### 2026-11-28, M7 slice 4: player settings on the Server screen
+- **Context**: Last slice of server admin: manage players (enable/disable, settings, forget) through `config/players/*`.
+- **Options considered**: A new overlay; extending the providers screen; a "Players" section on the Server screen.
+- **Decision**: A "Players" section on the Server screen (after Users). Tapping a player opens the same style of bottom sheet as a user (Player on switch, Settings, Forget with confirmation inside the sheet). Settings opens the server's own form through `ConfigEditScreen`, the provider form screen made generic so both share it. The list includes turned-off and unavailable players so stale ones can be forgotten.
+- **Rationale**: Reuses the form code and the sheet pattern, adds no navigation level. Turning a player on/off sends `enabled` through `config/players/save`; whether the server honours that key is unverified, so the list is read back afterwards.
+- **Impact**: `ServerPlayersUi.kt`, `ServerScreen.kt`, `ProviderEditScreen.kt` (`ConfigEditScreen`), `MaApi.kt`, `Models.kt` (`PlayerConfig`), `ServerController.kt`, `PlayerAdminTest.kt`.
+
+### 2026-11-28, Smooth sheet and settings transitions
+- **Context**: Switching pages inside the user/player sheets jumped, the sheet vanished instantly when an action ran, and a player's settings form replaced the screen abruptly.
+- **Decision**: Pages inside the sheets cross-fade with the sheet height animating (`AnimatedContent` + `SizeTransform`). Every sheet action first slides the sheet away (`sheetState.hide()`), then runs. A player's settings form slides in from the right over the Server screen (`AnimatedVisibility`) and slides out on Back or Save.
+- **Impact**: `ServerUsersUi.kt`, `ServerPlayersUi.kt`, `ServerScreen.kt`.
+
+### 2026-11-28, Phone back gesture steps back inside the sheets
+- **Context**: Swiping back on a secondary card (Role, password, Delete, Forget) left the whole Server screen.
+- **Decision**: While a secondary card is showing, the system back gesture returns to the main card; from the main card it closes the sheet as before.
+- **Impact**: `ServerUsersUi.kt`, `ServerPlayersUi.kt` (`BackHandler` inside each sheet).
+
+### 2026-11-28, Back from a player's settings returns to the player card
+- **Context**: Backing out of a player's settings form went to the Server screen, not the player's sheet it was opened from (users already behaved correctly).
+- **Decision**: Back (button or swipe) from the form reopens that player's sheet. Saving still returns to the Server screen with the confirmation.
+- **Impact**: `ServerScreen.kt`.

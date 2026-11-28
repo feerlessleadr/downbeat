@@ -51,6 +51,7 @@ import com.feerlessleadr.downbeat.data.ConfigFormState
 import com.feerlessleadr.downbeat.data.EntriesResult
 import com.feerlessleadr.downbeat.data.ProviderController
 import com.feerlessleadr.downbeat.data.ProviderRow
+import com.feerlessleadr.downbeat.data.ActionOutcome
 import com.feerlessleadr.downbeat.ma.ConfigEntry
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -66,9 +67,13 @@ import kotlinx.serialization.json.contentOrNull
  * and only what was changed is saved. Passwords are hidden as they are typed and are never sent back unless edited.
  */
 @Composable
-fun ProviderEditScreen(
-    row: ProviderRow,
-    controller: ProviderController,
+fun ConfigEditScreen(
+    name: String,
+    key: String,
+    load: suspend () -> EntriesResult,
+    saveValues: suspend (Map<String, JsonElement?>) -> String?,
+    invoke: suspend (String) -> ActionOutcome,
+    reload: suspend () -> Unit,
     onBack: () -> Unit,
     onSaved: () -> Unit,
 ) {
@@ -83,8 +88,8 @@ fun ProviderEditScreen(
     var confirmDiscard by remember { mutableStateOf(false) }
     val uri = LocalUriHandler.current
 
-    LaunchedEffect(row.instanceId) {
-        when (val result = controller.entries(row.instanceId)) {
+    LaunchedEffect(key) {
+        when (val result = load()) {
             is EntriesResult.Loaded -> form = ConfigFormState(result.entries, store)
             is EntriesResult.Failed -> loadError = result.message
         }
@@ -100,7 +105,7 @@ fun ProviderEditScreen(
         scope.launch {
             busy = true
             message = null
-            val outcome = controller.action(row.instanceId, action)
+            val outcome = invoke(action)
             outcome.error?.let { message = it }
             outcome.message?.let { message = it }
             outcome.openUrl?.let { runCatching { uri.openUri(it) } }
@@ -124,13 +129,13 @@ fun ProviderEditScreen(
         scope.launch {
             busy = true
             message = null
-            val failure = controller.save(row, changed)
+            val failure = saveValues(changed)
             if (failure != null) {
                 message = failure
                 busy = false
             } else {
                 message = if (needsReload) "Saved. Reloading…" else "Saved."
-                if (needsReload) controller.reload(row.instanceId)
+                if (needsReload) reload()
                 delay(700)
                 busy = false
                 onSaved()
@@ -141,7 +146,7 @@ fun ProviderEditScreen(
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { leave() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-            Text("Settings: ${row.name}", style = MaterialTheme.typography.titleLarge, maxLines = 1)
+            Text("Settings: $name", style = MaterialTheme.typography.titleLarge, maxLines = 1)
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         val f = form
@@ -187,7 +192,7 @@ fun ProviderEditScreen(
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
             title = { Text("Discard your changes?") },
-            text = { Text("The changes you made to ${row.name} have not been saved.") },
+            text = { Text("The changes you made to $name have not been saved.") },
             confirmButton = { TextButton(onClick = { confirmDiscard = false; onBack() }) { Text("Discard") } },
             dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") } },
         )
@@ -310,4 +315,17 @@ private fun MultiChoice(entry: ConfigEntry, form: ConfigFormState, title: String
             Text(option.title ?: key.orEmpty(), style = MaterialTheme.typography.bodyMedium)
         }
     }
+}
+
+/** A provider's settings form. */
+@Composable
+fun ProviderEditScreen(row: ProviderRow, controller: ProviderController, onBack: () -> Unit, onSaved: () -> Unit) {
+    ConfigEditScreen(
+        name = row.name, key = row.instanceId,
+        load = { controller.entries(row.instanceId) },
+        saveValues = { controller.save(row, it) },
+        invoke = { controller.action(row.instanceId, it) },
+        reload = { controller.reload(row.instanceId) },
+        onBack = onBack, onSaved = onSaved,
+    )
 }

@@ -35,6 +35,45 @@ class ServerController(private val repo: MusicRepository) {
     suspend fun turnUserOff(userId: String): String? = run { it.disableUser(userId) }
     suspend fun deleteUser(userId: String): String? = run { it.deleteUser(userId) }
 
+    // ---- Players (config/players/*). ----
+
+    suspend fun players(): List<com.feerlessleadr.downbeat.ma.PlayerConfig> =
+        (repo.api ?: throw IllegalStateException("offline")).playerConfigs()
+
+    suspend fun turnPlayerOn(playerId: String): String? = run { it.setPlayerEnabled(playerId, true) }
+    suspend fun turnPlayerOff(playerId: String): String? = run { it.setPlayerEnabled(playerId, false) }
+    suspend fun forgetPlayer(playerId: String): String? = run { it.forgetPlayer(playerId) }
+    suspend fun savePlayer(playerId: String, values: Map<String, kotlinx.serialization.json.JsonElement?>): String? =
+        run { it.savePlayerValues(playerId, values) }
+
+    /** The settings form of one player. */
+    suspend fun playerEntries(playerId: String): EntriesResult {
+        val api = repo.api ?: return EntriesResult.Failed("Not connected to the server.")
+        return try {
+            EntriesResult.Loaded(api.playerEntries(playerId))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: MaException) {
+            EntriesResult.Failed(e.message ?: "The server refused that.")
+        } catch (e: Exception) {
+            EntriesResult.Failed("Could not read the settings. Try again.")
+        }
+    }
+
+    /** Runs a button of a player's settings form. */
+    suspend fun playerAction(playerId: String, action: String): ActionOutcome {
+        val api = repo.api ?: return ActionOutcome(error = "Not connected to the server.")
+        return try {
+            parseActionResult(api.invokePlayerAction(playerId, action))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: MaException) {
+            ActionOutcome(error = e.message ?: "The server refused that.")
+        } catch (e: Exception) {
+            ActionOutcome(error = "Something went wrong. Try again.")
+        }
+    }
+
     /** Who this app is signed in as, for the safety rules; null when it could not be read. */
     suspend fun whoAmI(): String? {
         val api = repo.api ?: return null
