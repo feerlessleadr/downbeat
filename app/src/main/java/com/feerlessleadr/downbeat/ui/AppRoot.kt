@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,7 +33,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -196,6 +196,17 @@ private fun MainScaffold(repo: MusicRepository, controller: PlaybackController) 
             },
         ) { padding ->
             Column(Modifier.padding(padding).fillMaxSize()) {
+                // Say so when the connection drops, on every page (the Playing page also says it in its own place).
+                if (state.phase != Phase.Online && tab.id != "playing" && shown == Overlay.None) {
+                    Text(
+                        if (state.phase == Phase.Reconnecting) "Connection lost. Reconnecting…" else "Connecting…",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (state.phase == Phase.Reconnecting) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth()
+                            .background(if (state.phase == Phase.Reconnecting) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant)
+                            .padding(horizontal = 24.dp, vertical = 6.dp),
+                    )
+                }
                 when (shown) {
                     Overlay.RoomPicker -> RoomPickerScreen(repo, firstRun = firstRun, onDone = { overlay = Overlay.None })
                     Overlay.Appearance -> AppearanceScreen(repo, onBack = { overlay = Overlay.None })

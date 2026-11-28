@@ -95,9 +95,9 @@ fun RoomsList(repo: MusicRepository, controller: PlaybackController, onError: (S
     val hidden by repo.hiddenRooms.collectAsStateWithLifecycle()
     val leader = RoomLogic.effectiveLeader(state.players, selected, hidden)
     if (leader == null) {
-        Text(
-            "No rooms are available.", style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp),
+        EmptyState(
+            icon = R.drawable.ic_speaker, title = "No rooms are available",
+            body = "Rooms appear here when Music Assistant has a speaker that is switched on.",
         )
         return
     }

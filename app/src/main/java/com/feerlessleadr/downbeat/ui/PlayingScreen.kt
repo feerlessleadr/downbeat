@@ -160,12 +160,9 @@ fun PlayingScreen(
             )
         }
         if (leader == null) {
-            Spacer(Modifier.height(48.dp))
-            Text("No rooms are available.", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "Rooms appear here when Music Assistant has a speaker that is switched on.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            EmptyState(
+                icon = R.drawable.ic_speaker, title = "No rooms are available",
+                body = "Rooms appear here when Music Assistant has a speaker that is switched on.",
             )
         } else {
             LeaderPanel(

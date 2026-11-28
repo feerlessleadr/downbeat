@@ -222,14 +222,14 @@ private fun PagedItems(
         items(state.items, key = { it.uri.ifBlank { it.itemId } + it.mediaType }) { row(it) }
         item {
             when {
-                state.error != null -> Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(state.error ?: "", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-                    TextButton(onClick = { state.error = null }) { Text("Try again") }
-                }
+                state.error != null -> EmptyState(
+                    icon = R.drawable.ic_nav_library, title = "Couldn't load this list", body = state.error ?: "",
+                    isError = true, actionLabel = "Try again", onAction = { state.error = null },
+                )
                 state.loading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                state.end && state.items.isEmpty() -> Text(
-                    "Nothing here yet.", style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp),
+                state.end && state.items.isEmpty() -> EmptyState(
+                    icon = R.drawable.ic_music_note, title = "Nothing here yet",
+                    body = "Music you add to your library shows up here.",
                 )
             }
         }
@@ -443,7 +443,7 @@ fun SearchScreen(
     val keyboard = LocalSoftwareKeyboardController.current
 
     // Search shortly after typing stops. Results stay in the state, so coming back shows them again.
-    LaunchedEffect(search.query) {
+    LaunchedEffect(search.query, search.retry) {
         if (search.query.isBlank()) {
             search.results = null
             search.error = null
@@ -497,9 +497,29 @@ fun SearchScreen(
         ).filter { it.second.isNotEmpty() }
         LazyColumn(Modifier.fillMaxSize(), state = search.listState) {
             if (search.busy) item { Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
-            search.error?.let { msg -> item { Text(msg, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) } }
+            search.error?.let { msg ->
+                item {
+                    EmptyState(
+                        icon = R.drawable.ic_nav_search, title = "Couldn't search", body = msg, isError = true,
+                        actionLabel = "Try again", onAction = { search.error = null; search.lastSearched = ""; search.retry++ },
+                    )
+                }
+            }
+            if (!search.busy && search.error == null && search.query.isBlank()) {
+                item {
+                    EmptyState(
+                        icon = R.drawable.ic_nav_search, title = "Search your library",
+                        body = "Find artists, albums, tracks and playlists.",
+                    )
+                }
+            }
             if (!search.busy && search.error == null && search.query.isNotBlank() && r != null && groups.isEmpty()) {
-                item { Text("No results.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp)) }
+                item {
+                    EmptyState(
+                        icon = R.drawable.ic_nav_search, title = "No results for \"${search.query.trim()}\"",
+                        body = "Check the spelling or try fewer words.",
+                    )
+                }
             }
             groups.forEach { (title, list) ->
                 item(key = "h-$title") {

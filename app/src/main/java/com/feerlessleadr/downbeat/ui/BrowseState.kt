@@ -52,5 +52,7 @@ class SearchState {
 
     /** The query the current results belong to, so coming back to the tab does not search again. */
     var lastSearched by mutableStateOf("")
+    /** Bumped by "Try again" so the search runs once more for the same text. */
+    var retry by mutableStateOf(0)
     val listState = LazyListState()
 }

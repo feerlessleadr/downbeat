@@ -362,3 +362,8 @@
 - **Context**: The owner found the bottom bar (a black strip with a coloured selection) bland and liked the floating pill and the expanding pill mockups, asking for a setting to show names or not.
 - **Decision**: A floating rounded bar with space around it; the current tab sits in a pill in the theme colour. Settings gets "Bottom bar names": Selected (default: the pill widens to hold the current tab's name, the others are icons), All (icon over name on every tab), None (icons only; names still read out for accessibility). The mini player stays above the bar.
 - **Impact**: `FloatingNavBar.kt` (`TabLabels`), `AppRoot.kt` (replaces `NavigationBar`), `SettingsScreen.kt`, `AppPrefs.kt` and `MusicRepository.kt` (`tabLabels`).
+
+### 2026-11-28, M8 slice 3: empty and error states
+- **Context**: Empty lists and failures were a grey line of text or a red message, each worded differently.
+- **Decision**: One `EmptyState` (round icon, short headline, one sentence, optional button) used for: an empty library list, a list that failed to load (with Try again), the empty Search page, no search results (names what was searched), a failed search (Try again), and no rooms. A thin banner under the top of every page says "Connection lost. Reconnecting…" or "Connecting…" while the server is not reachable. Copy follows sentence case, no "please", no exclamation marks.
+- **Impact**: `EmptyState.kt`, `BrowseUi.kt`, `BrowseState.kt` (`SearchState.retry`), `RoomsSheet.kt`, `PlayingScreen.kt`, `AppRoot.kt`.
