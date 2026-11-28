@@ -367,3 +367,15 @@
 - **Context**: Empty lists and failures were a grey line of text or a red message, each worded differently.
 - **Decision**: One `EmptyState` (round icon, short headline, one sentence, optional button) used for: an empty library list, a list that failed to load (with Try again), the empty Search page, no search results (names what was searched), a failed search (Try again), and no rooms. A thin banner under the top of every page says "Connection lost. Reconnecting…" or "Connecting…" while the server is not reachable. Copy follows sentence case, no "please", no exclamation marks.
 - **Impact**: `EmptyState.kt`, `BrowseUi.kt`, `BrowseState.kt` (`SearchState.retry`), `RoomsSheet.kt`, `PlayingScreen.kt`, `AppRoot.kt`.
+
+### 2026-11-28, M9: CI, release workflow, README, release runbook
+- **Context**: Last milestone: automatic builds, a signed release, and install steps.
+- **Decision**: `ci.yml` runs unit tests, a debug build and a debug-signed shrunk release build on every push to main and every pull request. `release.yml` runs only on a `vX.Y.Z` tag: restores the key from the secret `SIGNING_KEYSTORE_BASE64` (plus store password, alias, key password), builds the signed APK as `downbeat-X.Y.Z.apk`, verifies it, adds `SHA256SUMS.txt`, creates the release with generated notes, then deletes the key. Version code is `major*10000+minor*100+patch`. README rewritten with Obtainium steps; `docs/release.md` is the runbook, with the one-time key and secret setup for the owner to run (Claude never handles the key or passwords).
+- **Options considered**: Requiring pull requests (rejected earlier, still solo, pushes go to main) so the required CI check will apply to pull requests while the owner's direct pushes still work (admins not enforced).
+- **Impact**: `.github/workflows/`, `README.md`, `docs/release.md`. Still to do, with the owner's OK: push, add the CI check to main protection once it has run green, create the key and secrets, first tag only on "publish it". LICENSE (MIT) added.
+
+### 2026-11-28, License: MIT
+- **Context**: The public repo had no licence, so by default all rights were reserved.
+- **Options considered**: MIT, Apache-2.0 (patent grant), GPL-3.0 (keeps forks open).
+- **Decision**: MIT, copyright line `feerlessleadr` (no real name in a public repo). All dependencies are Apache-2.0 or similarly permissive, so it is compatible.
+- **Impact**: `LICENSE`, README section.
