@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
 /**
@@ -359,6 +360,13 @@ class MaApi(private val client: MaClient) {
             MediaItem.serializer(), "music/artists/artist_albums",
             args { put("item_id", itemId); put("provider_instance_id_or_domain", providerInstanceOrDomain) },
         )
+
+    /** How many items of one kind are in the library (`music/<type>/count`). */
+    suspend fun libraryCount(type: String): Int {
+        require(type in LIBRARY_TYPES) { "Unknown library type" }
+        val result = client.call("music/$type/count", args { })
+        return (result as? JsonPrimitive)?.intOrNull ?: 0
+    }
 
     // ---- Plumbing ------------------------------------------------------------------------------------------
 

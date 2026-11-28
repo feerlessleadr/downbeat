@@ -120,6 +120,17 @@ class MusicRepository(
         _navItems.value = clean
     }
 
+    private val _libraryTabs = MutableStateFlow(LibraryTabs.sanitize(prefs.libraryTabs))
+
+    /** The tabs shown inside the Library, in order. */
+    val libraryTabs: StateFlow<List<String>> = _libraryTabs.asStateFlow()
+
+    fun setLibraryTabs(ids: List<String>) {
+        val clean = LibraryTabs.sanitize(ids)
+        prefs.libraryTabs = clean
+        _libraryTabs.value = clean
+    }
+
     private val _theme = MutableStateFlow(ThemeSettings(Themes.sanitizeMode(prefs.themeMode), Themes.sanitizePalette(prefs.themePalette), prefs.themeAccentMusic, prefs.themeCustomColor or (0xFF shl 24)))
 
     /** The colour choices (light, dark or system, and the palette). */
@@ -148,6 +159,16 @@ class MusicRepository(
         prefs.themeCustomColor = opaque
         prefs.themePalette = Themes.CUSTOM
         _theme.value = _theme.value.copy(palette = Themes.CUSTOM, customColor = opaque)
+    }
+
+    private val _tabLabels = MutableStateFlow(prefs.tabLabels)
+
+    /** Which bottom bar tabs show their name: selected, all or none. */
+    val tabLabels: StateFlow<String> = _tabLabels.asStateFlow()
+
+    fun setTabLabels(value: String) {
+        prefs.tabLabels = value
+        _tabLabels.value = value
     }
 
     private val _mediaControls = MutableStateFlow(prefs.mediaControls)

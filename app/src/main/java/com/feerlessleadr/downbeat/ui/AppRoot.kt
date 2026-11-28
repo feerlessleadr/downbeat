@@ -66,13 +66,15 @@ fun AppRoot(repo: MusicRepository, controller: PlaybackController) {
 }
 
 /** Full-screen pages that replace the app content (the Playing screen is a separate layer, see below). */
-private enum class Overlay { None, RoomPicker, CustomizeBar, Appearance, Providers, Server }
+private enum class Overlay { None, RoomPicker, CustomizeBar, LibraryTabs, Appearance, Providers, Server }
 
 @Composable
 private fun MainScaffold(repo: MusicRepository, controller: PlaybackController) {
     val state by repo.state.collectAsStateWithLifecycle()
     val configured by repo.roomsConfigured.collectAsStateWithLifecycle()
     val navItems by repo.navItems.collectAsStateWithLifecycle()
+    val libraryTabs by repo.libraryTabs.collectAsStateWithLifecycle()
+    val tabLabels by repo.tabLabels.collectAsStateWithLifecycle()
     val mediaControls by repo.mediaControls.collectAsStateWithLifecycle()
     val providerAdmin by repo.providerAdmin.collectAsStateWithLifecycle()
     val selectedRoom by repo.selectedRoomId.collectAsStateWithLifecycle()
@@ -98,6 +100,7 @@ private fun MainScaffold(repo: MusicRepository, controller: PlaybackController) 
         onServer = { overlay = Overlay.Server },
         onChooseRooms = { overlay = Overlay.RoomPicker },
         onCustomizeBar = { overlay = Overlay.CustomizeBar },
+        onLibraryTabs = { overlay = Overlay.LibraryTabs },
         onSignOut = { scope.launch { repo.signOutAndRevoke() } },
     )
 
@@ -175,25 +178,19 @@ private fun MainScaffold(repo: MusicRepository, controller: PlaybackController) 
                                 },
                             )
                         }
-                        NavigationBar {
-                            dests.forEach { d ->
-                                NavigationBarItem(
-                                    selected = tab.id == d.id,
-                                    onClick = {
-                                        if (tab.id != d.id) {
-                                            tabId = d.id
-                                        } else if (d.id == "search") {
-                                            search.browse.resetOrRefresh()
-                                        } else if (d.id != "rooms" && d.id != "playing" && d.id != "settings") {
-                                            // Tapping the selected tab: close open pages first, then reload the list.
-                                            browseFor(d.id).resetOrRefresh()
-                                        }
-                                    },
-                                    icon = { Icon(painterResource(d.icon), contentDescription = null) },
-                                    label = { Text(d.label) },
-                                )
-                            }
-                        }
+                        FloatingNavBar(
+                            items = dests, selectedId = tab.id, labels = tabLabels,
+                            onSelect = { d ->
+                                if (tab.id != d.id) {
+                                    tabId = d.id
+                                } else if (d.id == "search") {
+                                    search.browse.resetOrRefresh()
+                                } else if (d.id != "rooms" && d.id != "playing" && d.id != "settings") {
+                                    // Tapping the selected tab: close open pages first, then reload the list.
+                                    browseFor(d.id).resetOrRefresh()
+                                }
+                            },
+                        )
                     }
                 }
             },
@@ -204,6 +201,11 @@ private fun MainScaffold(repo: MusicRepository, controller: PlaybackController) 
                     Overlay.Appearance -> AppearanceScreen(repo, onBack = { overlay = Overlay.None })
                     Overlay.Providers -> ProvidersScreen(repo, onBack = { overlay = Overlay.None })
                     Overlay.Server -> ServerScreen(repo, onBack = { overlay = Overlay.None })
+                    Overlay.LibraryTabs -> CustomizeLibraryTabsScreen(
+                        current = libraryTabs,
+                        onSave = { ids -> repo.setLibraryTabs(ids); overlay = Overlay.None },
+                        onCancel = { overlay = Overlay.None },
+                    )
                     Overlay.CustomizeBar -> CustomizeBarScreen(
                         current = navItems,
                         onSave = { ids -> repo.setNavItems(ids); overlay = Overlay.None },
@@ -211,7 +213,7 @@ private fun MainScaffold(repo: MusicRepository, controller: PlaybackController) 
                     )
                     Overlay.None -> when {
                         tab.id == "search" -> SearchScreen(repo, source, controller, search, onError)
-                        tab.id == "settings" -> SettingsScreen(menu, repo.serverUrl, mediaControls, repo::setMediaControls, showProviders = providerAdmin == true)
+                        tab.id == "settings" -> SettingsScreen(menu, repo.serverUrl, mediaControls, repo::setMediaControls, showProviders = providerAdmin == true, tabLabels = tabLabels, onTabLabels = repo::setTabLabels)
                         tab.id == "rooms" -> RoomsPage(repo, controller, onError)
                         tab.id == "playing" -> PlayingScreen(repo, controller, onError = onError)
                         else -> LibraryScreen(repo, source, controller, browseFor(tab.id), fixedType = tab.libraryType, onMessage = onError)

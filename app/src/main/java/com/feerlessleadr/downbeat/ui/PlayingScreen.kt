@@ -52,6 +52,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.animation.animateContentSize
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -167,6 +171,7 @@ fun PlayingScreen(
             LeaderPanel(
                 repo, controller, leader, state.queues[leader.playerId], onError,
                 roomText = roomLabel(state.players, leader),
+                members = RoomLogic.currentSet(leader).filter { it != leader.playerId }.mapNotNull { id -> state.players.firstOrNull { it.playerId == id }?.name },
                 onRooms = { showRooms = true },
                 onQueue = { showQueue = true },
                 artSide = artSide,
@@ -195,6 +200,7 @@ private fun ColumnScope.LeaderPanel(
     queue: com.feerlessleadr.downbeat.ma.PlayerQueue?,
     onError: (String) -> Unit,
     roomText: String,
+    members: List<String>,
     onRooms: () -> Unit,
     onQueue: () -> Unit,
     artSide: androidx.compose.ui.unit.Dp,
@@ -406,30 +412,59 @@ private fun ColumnScope.LeaderPanel(
     }
 
     Column(Modifier.padding(bottom = 8.dp)) {
-        PlayingOnCard(roomText, onRooms)
+        PlayingOnCard(roomText, members, onRooms)
         NextUpRow(queue, onQueue)
     }
 }
 
-/** "Playing on  Deck + Pool", a rounded card that opens the rooms list. */
+/**
+ * "Playing on  Backyard Speakers", a rounded card. When more than one room plays together, tapping it opens the card to list
+ * the rooms inside (closed by default) with a button to choose rooms; with one room, tapping goes straight to the rooms list.
+ */
 @Composable
-private fun PlayingOnCard(roomText: String, onClick: () -> Unit) {
+private fun PlayingOnCard(roomText: String, members: List<String>, onChoose: () -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val hasMembers = members.isNotEmpty()
     Surface(
-        onClick = onClick,
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.secondaryContainer,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(R.drawable.ic_speaker), contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
-            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text("Playing on", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                Text(
-                    roomText, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+        Column(Modifier.animateContentSize()) {
+            Row(
+                Modifier.fillMaxWidth().clickable { if (hasMembers) expanded = !expanded else onChoose() }
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(if (hasMembers) R.drawable.ic_speaker_group else R.drawable.ic_speaker), contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text("Playing on", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    Text(
+                        roomText, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Icon(
+                    painterResource(R.drawable.ic_expand_more),
+                    contentDescription = if (!hasMembers) "Choose rooms" else if (expanded) "Hide the rooms" else "Show the rooms",
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.rotate(if (expanded) 180f else 0f),
                 )
             }
-            Icon(painterResource(R.drawable.ic_expand_more), contentDescription = "Choose rooms", tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            if (expanded && hasMembers) {
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp)) {
+                    members.forEach { name ->
+                        Row(Modifier.padding(start = 36.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(painterResource(R.drawable.ic_speaker), contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f))
+                            Text(
+                                name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(start = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    TextButton(onClick = onChoose, modifier = Modifier.padding(start = 24.dp)) { Text("Choose rooms") }
+                }
+            }
         }
     }
 }

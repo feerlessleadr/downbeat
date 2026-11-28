@@ -7,5 +7,6 @@ class AppMenuActions(
     val onServer: () -> Unit,
     val onChooseRooms: () -> Unit,
     val onCustomizeBar: () -> Unit,
+    val onLibraryTabs: () -> Unit,
     val onSignOut: () -> Unit,
 )

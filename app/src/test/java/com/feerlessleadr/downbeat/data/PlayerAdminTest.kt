@@ -93,3 +93,35 @@ class PlayerAdminTest {
         assertEquals("go", args("config/players/invoke_action")["action"]!!.jsonPrimitive.content)
     }
 }
+
+class LibraryCountTest {
+    private val fake = FakeMaServer()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private lateinit var repo: MusicRepository
+
+    @Before fun setUp() {
+        fake.start()
+        fake.tokens.add("good")
+        fake.results["players/all"] = "[]"
+        fake.results["player_queues/all"] = "[]"
+        fake.results["config/providers"] = "[]"
+        repo = MusicRepository(OkHttpClient(), PlrStore(Session(fake.url(), "good")), scope, requireHttps = false, backoffMs = listOf(50))
+    }
+
+    @After fun tearDown() {
+        repo.signOut()
+        scope.cancel()
+        fake.stop()
+    }
+
+    @Test fun countsComeFromTheCountCommandOfEachKind() = runBlocking {
+        repo.start()
+        withTimeout(10_000) { repo.state.first { it.phase == Phase.Online } }
+        fake.results["music/albums/count"] = "312"
+        fake.results["music/radios/count"] = "null"
+        val source = LibrarySource(repo)
+        assertEquals(312, source.count("albums"))
+        assertEquals(0, source.count("radios"))
+        assertTrue(fake.received.any { it.first == "music/albums/count" })
+    }
+}

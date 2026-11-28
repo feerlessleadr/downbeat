@@ -16,6 +16,9 @@ interface AppPrefs {
     /** The bottom bar destinations in order (see [NavConfig]). */
     var navItems: List<String>
 
+    /** The tabs inside the Library, in order (see [LibraryTabs]). */
+    var libraryTabs: List<String>
+
     /** light, dark or system (see [Themes]). */
     var themeMode: String
 
@@ -28,6 +31,9 @@ interface AppPrefs {
     /** The colour picked on the gradient (opaque ARGB). */
     var themeCustomColor: Int
 
+    /** Which bottom bar tabs show their name: selected, all or none (see TabLabels). */
+    var tabLabels: String
+
     /** Whether the lock screen and notification controls are on (see PlaybackService). */
     var mediaControls: Boolean
 }
@@ -37,10 +43,12 @@ class MemoryAppPrefs(
     override var roomsConfigured: Boolean = false,
     override var hiddenRoomIds: Set<String> = emptySet(),
     override var navItems: List<String> = NavConfig.DEFAULT,
+    override var libraryTabs: List<String> = LibraryTabs.DEFAULT,
     override var themeMode: String = Themes.SYSTEM,
     override var themePalette: String = Themes.DEFAULT_PALETTE,
     override var themeAccentMusic: Boolean = false,
     override var themeCustomColor: Int = Themes.DEFAULT_CUSTOM,
+    override var tabLabels: String = "selected",
     override var mediaControls: Boolean = true,
 ) : AppPrefs
 
@@ -71,6 +79,12 @@ class SharedAppPrefs(context: Context) : AppPrefs {
             prefs.edit().putString("nav_items", NavConfig.encode(NavConfig.sanitize(value))).apply()
         }
 
+    override var libraryTabs: List<String>
+        get() = LibraryTabs.decode(prefs.getString("library_tabs", null))
+        set(value) {
+            prefs.edit().putString("library_tabs", LibraryTabs.encode(LibraryTabs.sanitize(value))).apply()
+        }
+
     override var themeMode: String
         get() = Themes.sanitizeMode(prefs.getString("theme_mode", null))
         set(value) {
@@ -94,6 +108,12 @@ class SharedAppPrefs(context: Context) : AppPrefs {
         get() = prefs.getInt("theme_custom", Themes.DEFAULT_CUSTOM)
         set(value) {
             prefs.edit().putInt("theme_custom", value or (0xFF shl 24)).apply()
+        }
+
+    override var tabLabels: String
+        get() = prefs.getString("tab_labels", null) ?: "selected"
+        set(value) {
+            prefs.edit().putString("tab_labels", value).apply()
         }
 
     override var mediaControls: Boolean

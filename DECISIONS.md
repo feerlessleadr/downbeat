@@ -332,3 +332,33 @@
 - **Context**: Backing out of a player's settings form went to the Server screen, not the player's sheet it was opened from (users already behaved correctly).
 - **Decision**: Back (button or swipe) from the form reopens that player's sheet. Saving still returns to the Server screen with the confirmation.
 - **Impact**: `ServerScreen.kt`.
+
+### 2026-11-28, M8 slice 1: Settings screen regrouped
+- **Context**: Settings had grown one row at a time (reused icons, no grouping, server address never shown).
+- **Decision**: Settings scrolls and is grouped: a "Connected to <host>" card, Listening (Appearance, Bottom bar, Rooms, Lock screen controls), Music Assistant (admins: sources and players, Server), This phone (Sign out), then the version line. New icons for palette, server, sign out, info. Only the host is shown, not the full address.
+- **Impact**: `SettingsScreen.kt`, `ic_palette`, `ic_server`, `ic_logout`, `ic_info`. Still to do in M8: real launcher icon (owner picks a design), empty and error state audit.
+
+### 2026-11-28, Launcher icon: vinyl with a beat ripple
+- **Context**: The placeholder bars icon needed replacing; the owner reviewed 12 concepts, then 10 variations of the vinyl record, and chose the "beat ripple".
+- **Decision**: Orange (#FF6B35) background, black record with grooves and a gold (#FFD166) label, two gold rings rippling out. Everything fits the 66dp adaptive-icon safe circle; a separate monochrome layer (record with a hole for the label, plus the rings) serves themed icons.
+- **Impact**: `ic_launcher_background.xml`, `ic_launcher_foreground.xml`, new `ic_launcher_monochrome.xml`, `mipmap-anydpi/ic_launcher.xml`.
+
+### 2026-11-28, M8 slice 2: Library header card, Library tabs setting, Search and Rooms restyle
+- **Context**: The owner found the Library and Playlists headers bland, has no radio items, and wanted Search and Rooms to match the Settings look. Mockups were approved (header option A).
+- **Decision**: Library and each shortcut destination (Playlists, Albums, ...) open with a rounded theme-coloured card: title, a line of live counts from `music/<type>/count`, and a round icon. The Library's counts cover exactly the tabs being shown. New Settings row "Library tabs" (same drag editor as the bottom bar, generalised as `CustomizeListScreen`); radio is off by default, tracks stay a tab, at least one tab must stay. Search gets a title and a pill field with clear button; Rooms gets a title, a "Playing in ..." card with an All off button, sections "Playing here" and "Other rooms", round speaker avatars instead of checkboxes. The Play-on sheet shares the new rows.
+- **Impact**: `LibraryTabs.kt`, `AppPrefs.kt`, `MusicRepository.kt`, `MaApi.libraryCount`, `LibrarySource.count`, `BrowseUi.kt`, `RoomsSheet.kt`, `CustomizeBarScreen.kt`, `SettingsScreen.kt`, `AppRoot.kt`. Existing installs now lose the Radio tab until they tick it in Settings.
+
+### 2026-11-28, Rooms: group card, collapsed by default
+- **Context**: A group and the speakers inside it looked identical on the Rooms tab. The owner chose the "group card" mockup and asked that it be collapsible, closed by default, and that the Playing-on card on the Playing screen work the same way.
+- **Decision**: Rooms playing together (a static group or a sync set) are one bordered card: the group on top (icon, name, "Group · N speakers", power, group volume), its speakers inside with compact rows and their own volume sliders, shown only when opened. The Playing-on card opens to list the rooms inside it plus a "Choose rooms" button; with a single room a tap still opens the rooms list. Open or closed is remembered across rotation only, so it starts closed every time.
+- **Impact**: `RoomsSheet.kt` (`GroupCard`), `PlayingScreen.kt` (`PlayingOnCard`), `ic_speaker_group.xml`.
+
+### 2026-11-28, Album, artist and playlist pages use the header card
+- **Context**: Opening an album, artist or playlist showed a bare title row. The owner asked for the same style as the Library and Playlists headers.
+- **Decision**: The page keeps a back arrow, then the same rounded theme-coloured card: cover (round for artists), bold title, subtitle (artist and year), what is inside once loaded ("12 tracks · 48 min", or "8 albums" for an artist), and the Play and Shuffle buttons inside the card.
+- **Impact**: `BrowseUi.kt` (`DetailPage`, `detailSummary`), tests in `LibraryTabsTest.kt`.
+
+### 2026-11-28, Floating bottom bar with a names setting
+- **Context**: The owner found the bottom bar (a black strip with a coloured selection) bland and liked the floating pill and the expanding pill mockups, asking for a setting to show names or not.
+- **Decision**: A floating rounded bar with space around it; the current tab sits in a pill in the theme colour. Settings gets "Bottom bar names": Selected (default: the pill widens to hold the current tab's name, the others are icons), All (icon over name on every tab), None (icons only; names still read out for accessibility). The mini player stays above the bar.
+- **Impact**: `FloatingNavBar.kt` (`TabLabels`), `AppRoot.kt` (replaces `NavigationBar`), `SettingsScreen.kt`, `AppPrefs.kt` and `MusicRepository.kt` (`tabLabels`).

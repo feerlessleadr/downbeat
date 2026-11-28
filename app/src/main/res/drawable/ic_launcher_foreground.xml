@@ -4,8 +4,11 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Placeholder mark: three rising bars. The real icon is a later design task. -->
-    <path android:fillColor="#7FB2FF" android:pathData="M36,62h8v14h-8z" />
-    <path android:fillColor="#7FB2FF" android:pathData="M50,48h8v28h-8z" />
-    <path android:fillColor="#7FB2FF" android:pathData="M64,34h8v42h-8z" />
+    <!-- Vinyl record with the beat rippling out. Everything sits inside the 66dp safe circle. -->
+    <path android:strokeColor="#66FFD166" android:strokeWidth="2.5" android:pathData="M54,21 a33,33 0 1,0 0.001,0 z" />
+    <path android:strokeColor="#99FFD166" android:strokeWidth="2.5" android:pathData="M54,25.5 a28.5,28.5 0 1,0 0.001,0 z" />
+    <path android:fillColor="#1A1A1A" android:pathData="M54,31 a23,23 0 1,0 0.001,0 z" />
+    <path android:strokeColor="#333333" android:strokeWidth="1.2" android:pathData="M54,37 a17,17 0 1,0 0.001,0 z" />
+    <path android:strokeColor="#333333" android:strokeWidth="1.2" android:pathData="M54,42.5 a11.5,11.5 0 1,0 0.001,0 z" />
+    <path android:fillColor="#FFD166" android:pathData="M54,47 a7,7 0 1,0 0.001,0 z" />
 </vector>

@@ -24,6 +24,8 @@ class LibrarySource(private val repo: MusicRepository) {
         }
     }
 
+    suspend fun count(type: String): Int = api().libraryCount(type)
+
     suspend fun search(query: String): SearchResults = api().search(query.trim(), limit = 10, libraryOnly = true)
 
     companion object {

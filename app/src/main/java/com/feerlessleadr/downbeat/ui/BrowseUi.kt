@@ -34,12 +34,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -65,6 +69,9 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.feerlessleadr.downbeat.R
 import com.feerlessleadr.downbeat.data.LibrarySource
+import com.feerlessleadr.downbeat.data.LibraryTabs
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.feerlessleadr.downbeat.data.MusicRepository
 import com.feerlessleadr.downbeat.data.PlayMode
 import com.feerlessleadr.downbeat.data.PlaybackController
@@ -240,28 +247,42 @@ private fun DetailPage(
     onPlay: PlayAction,
 ) {
     BackHandler { browse.pop() }
+    val pager = browse.pager("detail:" + item.uri.ifBlank { item.itemId })
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { browse.pop() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-            Text(item.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         PagedItems(
-            state = browse.pager("detail:" + item.uri.ifBlank { item.itemId }),
+            state = pager,
             pageSize = Int.MAX_VALUE,
             loader = { offset -> if (offset == 0) source.children(item) else emptyList() },
             header = {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                // The same rounded card as the Library header: the cover, the title, what is inside, and the play buttons.
+                val onCard = MaterialTheme.colorScheme.onPrimaryContainer
+                Column(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp)
+                        .clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(18.dp),
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Thumb(item, serverUrl, 96)
-                        Column(Modifier.padding(start = 16.dp)) {
+                        Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                            Text(
+                                item.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                                color = onCard, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                            )
                             val sub = mediaSubtitle(item)
-                            if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.bodyMedium, color = onCard.copy(alpha = 0.8f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            val inside = if (pager.end) detailSummary(item, pager.items) else ""
+                            if (inside.isNotBlank()) Text(inside, style = MaterialTheme.typography.bodySmall, color = onCard.copy(alpha = 0.7f), modifier = Modifier.padding(top = 2.dp))
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(onClick = { onPlay(item, PlayMode.Replace, null, false) }) { Text("Play") }
-                        OutlinedButton(onClick = { onPlay(item, PlayMode.Replace, null, true) }) { Text("Shuffle") }
+                        OutlinedButton(
+                            onClick = { onPlay(item, PlayMode.Replace, null, true) },
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = onCard),
+                        ) { Text("Shuffle") }
                     }
                 }
             },
@@ -279,7 +300,6 @@ private fun DetailPage(
 
 // ---- Library lists --------------------------------------------------------------------------------------------
 
-private val LIBRARY_TYPES = listOf("albums" to "Albums", "artists" to "Artists", "playlists" to "Playlists", "radios" to "Radio", "tracks" to "Tracks")
 
 /**
  * A library list. With [fixedType] it is a shortcut destination (Playlists, Albums, ...) with a title; without it, the
@@ -296,6 +316,23 @@ fun LibraryScreen(
 ) {
     val play = rememberPlayAction(repo, controller, onMessage)
     val serverUrl = repo.serverUrl
+    val tabs by repo.libraryTabs.collectAsStateWithLifecycle()
+    // The counts in the header follow the tabs that are showing (or the one kind of a shortcut destination).
+    val shownTypes = if (fixedType == null) tabs else listOf(fixedType)
+    val counts = remember { mutableStateMapOf<String, Int>() }
+    LaunchedEffect(shownTypes) {
+        shownTypes.forEach { type ->
+            if (type !in counts) {
+                try {
+                    counts[type] = source.count(type)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // The counts are a nicety: without them the header just has no numbers.
+                }
+            }
+        }
+    }
     val top = browse.stack.lastOrNull()
     if (top != null) {
         DetailPage(top, browse, source, serverUrl, play)
@@ -303,23 +340,28 @@ fun LibraryScreen(
     }
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize()) {
-        LibraryHeader(if (fixedType == null) "Library" else LIBRARY_TYPES.first { it.first == fixedType }.second)
+        LibraryHeader(
+            title = if (fixedType == null) "Library" else LibraryTabs.label(fixedType),
+            subtitle = LibraryTabs.summary(shownTypes, counts),
+            icon = if (fixedType == null) R.drawable.ic_album else libraryTabIcon(fixedType),
+        )
         if (fixedType == null) {
             // The kinds are pages: swipe the list sideways or tap a tab, and the tab underline follows.
             val pagerState = rememberPagerState(
-                initialPage = LIBRARY_TYPES.indexOfFirst { it.first == browse.libraryType }.coerceAtLeast(0),
-            ) { LIBRARY_TYPES.size }
+                initialPage = tabs.indexOf(browse.libraryType).coerceAtLeast(0),
+            ) { tabs.size }
             // Remember which kind was showing, so the Library comes back to it.
-            LaunchedEffect(pagerState) {
-                snapshotFlow { pagerState.settledPage }.collect { browse.libraryType = LIBRARY_TYPES[it].first }
+            LaunchedEffect(pagerState, tabs) {
+                snapshotFlow { pagerState.settledPage }.collect { tabs.getOrNull(it)?.let { type -> browse.libraryType = type } }
             }
             PrimaryScrollableTabRow(
-                selectedTabIndex = pagerState.currentPage,
+                selectedTabIndex = pagerState.currentPage.coerceAtMost(tabs.lastIndex),
                 edgePadding = 12.dp,
                 containerColor = Color.Transparent,
                 divider = {},
             ) {
-                LIBRARY_TYPES.forEachIndexed { index, (_, label) ->
+                tabs.forEachIndexed { index, type ->
+                    val label = LibraryTabs.label(type)
                     val selected = pagerState.currentPage == index
                     Tab(
                         selected = selected,
@@ -337,7 +379,7 @@ fun LibraryScreen(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Spacer(Modifier.height(10.dp))
             HorizontalPager(pagerState, Modifier.fillMaxSize()) { page ->
-                LibraryList(LIBRARY_TYPES[page].first, browse, source, serverUrl, play)
+                LibraryList(tabs[page], browse, source, serverUrl, play)
             }
         } else {
             LibraryList(fixedType, browse, source, serverUrl, play)
@@ -356,18 +398,33 @@ private fun LibraryList(type: String, browse: BrowseState, source: LibrarySource
     }
 }
 
-/** A large title over a soft wash of the theme colour that fades out downward. */
+internal fun libraryTabIcon(id: String): Int = when (id) {
+    "albums" -> R.drawable.ic_album
+    "artists" -> R.drawable.ic_person
+    "playlists" -> R.drawable.ic_playlist
+    "radios" -> R.drawable.ic_radio
+    else -> R.drawable.ic_music_note
+}
+
+/** A rounded card in the theme colour: the title, a line of live counts, and a big round icon. */
 @Composable
-private fun LibraryHeader(title: String) {
-    Box(
-        Modifier.fillMaxWidth().background(
-            Brush.verticalGradient(listOf(MaterialTheme.colorScheme.primary.copy(alpha = 0.28f), Color.Transparent)),
-        ),
+private fun LibraryHeader(title: String, subtitle: String, icon: Int) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 12.dp)
+            .clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 20.dp, vertical = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(start = 20.dp, top = 28.dp, bottom = 12.dp),
-        )
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            // Always one line tall, so the card does not jump when the counts arrive.
+            Text(
+                subtitle.ifBlank { " " }, style = MaterialTheme.typography.bodyMedium, maxLines = 2,
+                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
+            )
+        }
+        Box(Modifier.padding(start = 12.dp).size(52.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(26.dp))
+        }
     }
 }
 
@@ -414,15 +471,26 @@ fun SearchScreen(
         return
     }
     Column(Modifier.fillMaxSize()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = search.query, onValueChange = { search.query = it },
-                label = { Text("Search your music") }, singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-                modifier = Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-        }
+        Text("Search", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 12.dp))
+        TextField(
+            value = search.query, onValueChange = { search.query = it },
+            placeholder = { Text("Search your music") }, singleLine = true,
+            shape = CircleShape,
+            colors = TextFieldDefaults.colors(
+                focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                disabledIndicatorColor = Color.Transparent, errorIndicatorColor = Color.Transparent,
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant, unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+            ),
+            leadingIcon = { Icon(painterResource(R.drawable.ic_nav_search), contentDescription = null) },
+            trailingIcon = {
+                if (search.query.isNotEmpty()) {
+                    IconButton(onClick = { search.query = "" }) { Icon(Icons.Filled.Close, contentDescription = "Clear the search") }
+                }
+            },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        )
         val r = search.results
         val groups = if (r == null) emptyList() else listOf(
             "Artists" to r.artists, "Albums" to r.albums, "Tracks" to r.tracks, "Playlists" to r.playlists, "Radio" to r.radio,
@@ -435,7 +503,7 @@ fun SearchScreen(
             }
             groups.forEach { (title, list) ->
                 item(key = "h-$title") {
-                    Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp))
+                    Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 4.dp))
                 }
                 items(list, key = { "$title-${it.uri.ifBlank { it.itemId }}" }) { item ->
                     MediaRow(
@@ -445,5 +513,27 @@ fun SearchScreen(
                 }
             }
         }
+    }
+}
+
+/** What is inside an album, playlist or artist: "12 tracks · 48 min", or "8 albums". Empty until it is known. */
+internal fun detailSummary(item: MediaItem, children: List<MediaItem>): String {
+    if (children.isEmpty()) return ""
+    val n = children.size
+    return when (item.mediaType) {
+        "artist" -> "$n " + if (n == 1) "album" else "albums"
+        else -> {
+            val seconds = children.sumOf { it.duration ?: 0 }
+            "$n " + (if (n == 1) "track" else "tracks") + durationText(seconds).let { if (it.isBlank()) "" else " · $it" }
+        }
+    }
+}
+
+private fun durationText(seconds: Int): String {
+    val minutes = (seconds + 30) / 60
+    return when {
+        seconds <= 0 -> ""
+        minutes < 60 -> "$minutes min"
+        else -> "${minutes / 60} h ${minutes % 60} min"
     }
 }

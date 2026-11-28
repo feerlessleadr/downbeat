@@ -40,6 +40,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.feerlessleadr.downbeat.R
+import com.feerlessleadr.downbeat.data.LibraryTabs
 import com.feerlessleadr.downbeat.data.NavConfig
 
 /**
@@ -48,13 +49,23 @@ import com.feerlessleadr.downbeat.data.NavConfig
  * listed here.
  */
 @Composable
-fun CustomizeBarScreen(current: List<String>, onSave: (List<String>) -> Unit, onCancel: () -> Unit) {
+fun CustomizeListScreen(
+    title: String,
+    intro: String,
+    all: List<String>,
+    max: Int,
+    label: (String) -> String,
+    icon: (String) -> Int,
+    current: List<String>,
+    onSave: (List<String>) -> Unit,
+    onCancel: () -> Unit,
+) {
     BackHandler { onCancel() }
-    val start = NavConfig.sanitize(current)
+    val start = current.filter { it in all }.distinct().take(max)
     // Ticked items first (the bar order), then the rest. Ticking or unticking regroups them.
-    val order = remember { mutableStateListOf<String>().also { it.addAll(start + NavConfig.ALL.filter { id -> id !in start }) } }
+    val order = remember { mutableStateListOf<String>().also { it.addAll(start + all.filter { id -> id !in start }) } }
     var ticked by remember { mutableStateOf(start.toSet()) }
-    val atLimit = ticked.size >= NavConfig.MAX_ITEMS
+    val atLimit = ticked.size >= max
     val listState = rememberLazyListState()
 
     var dragId by remember { mutableStateOf<String?>(null) }
@@ -90,16 +101,15 @@ fun CustomizeBarScreen(current: List<String>, onSave: (List<String>) -> Unit, on
     }
 
     Column(Modifier.fillMaxSize().padding(top = 24.dp)) {
-        Text("Bottom bar", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 24.dp))
+        Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 24.dp))
         Text(
-            "Pick up to ${NavConfig.MAX_ITEMS} places for the bar and drag them into the order you like. " +
-                "Settings is always the last button. The player bar above it shows whenever music is playing.",
+            intro,
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
         )
         LazyColumn(Modifier.weight(1f), state = listState) {
             items(order.toList(), key = { it }) { id ->
-                val dest = destinationFor(id) ?: return@items
+                val itemLabel = label(id)
                 val isTicked = id in ticked
                 val isDragged = dragId == id
                 Surface(
@@ -115,8 +125,8 @@ fun CustomizeBarScreen(current: List<String>, onSave: (List<String>) -> Unit, on
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Checkbox(checked = isTicked, onCheckedChange = null, enabled = isTicked || !atLimit)
-                            Icon(painterResource(dest.icon), contentDescription = null, modifier = Modifier.padding(start = 12.dp))
-                            Text(dest.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                            Icon(painterResource(icon(id)), contentDescription = null, modifier = Modifier.padding(start = 12.dp))
+                            Text(itemLabel, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(start = 12.dp))
                             if (isTicked && ticked.size > 1) {
                                 Box(
                                     Modifier.size(48.dp).pointerInput(id) {
@@ -129,7 +139,7 @@ fun CustomizeBarScreen(current: List<String>, onSave: (List<String>) -> Unit, on
                                     },
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Icon(painterResource(R.drawable.ic_drag_handle), contentDescription = "Drag to reorder ${dest.label}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Icon(painterResource(R.drawable.ic_drag_handle), contentDescription = "Drag to reorder ${itemLabel}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
@@ -148,4 +158,31 @@ fun CustomizeBarScreen(current: List<String>, onSave: (List<String>) -> Unit, on
             ) { Text("Done") }
         }
     }
+}
+
+/** The bottom bar editor. */
+@Composable
+fun CustomizeBarScreen(current: List<String>, onSave: (List<String>) -> Unit, onCancel: () -> Unit) {
+    CustomizeListScreen(
+        title = "Bottom bar",
+        intro = "Pick up to ${NavConfig.MAX_ITEMS} places for the bar and drag them into the order you like. " +
+            "Settings is always the last button. The player bar above it shows whenever music is playing.",
+        all = NavConfig.ALL, max = NavConfig.MAX_ITEMS,
+        label = { destinationFor(it)?.label ?: it }, icon = { destinationFor(it)?.icon ?: R.drawable.ic_music_note },
+        current = NavConfig.sanitize(current), onSave = onSave, onCancel = onCancel,
+    )
+}
+
+/** The editor for the tabs inside the Library. At least one must stay. */
+@Composable
+fun CustomizeLibraryTabsScreen(current: List<String>, onSave: (List<String>) -> Unit, onCancel: () -> Unit) {
+    CustomizeListScreen(
+        title = "Library tabs",
+        intro = "Pick which kinds of music the Library shows and drag them into the order you like. " +
+            "The counts at the top follow what you pick. At least one must stay.",
+        all = LibraryTabs.ALL, max = LibraryTabs.ALL.size,
+        label = LibraryTabs::label,
+        icon = ::libraryTabIcon,
+        current = LibraryTabs.sanitize(current), onSave = onSave, onCancel = onCancel,
+    )
 }
