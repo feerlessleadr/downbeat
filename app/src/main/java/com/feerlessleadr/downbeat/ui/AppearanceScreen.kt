@@ -58,10 +58,7 @@ fun AppearanceScreen(repo: MusicRepository, onBack: () -> Unit) {
     BackHandler { onBack() }
     val settings by repo.theme.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-            Text("Appearance", style = MaterialTheme.typography.titleLarge)
-        }
+        ScreenHeader(title = "Appearance", subtitle = "Changes show at once.", icon = R.drawable.ic_palette, onBack = onBack)
         LazyColumn(Modifier.fillMaxSize()) {
             item {
                 Text("Mode", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 24.dp, top = 8.dp, bottom = 8.dp))

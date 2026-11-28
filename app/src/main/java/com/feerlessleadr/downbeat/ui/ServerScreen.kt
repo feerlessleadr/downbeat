@@ -44,6 +44,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -157,11 +159,12 @@ fun ServerScreen(repo: MusicRepository, onBack: () -> Unit) {
 
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-            Text("Server", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            TextButton(onClick = { refresh++ }, enabled = !busy) { Text("Refresh") }
-        }
+        ScreenHeader(
+            title = "Server",
+            subtitle = about.value?.let { a -> "Music Assistant ${a.serverVersion} · " + (a.status?.replaceFirstChar { it.uppercase() } ?: "Running") },
+            icon = R.drawable.ic_server, onBack = onBack,
+            trailing = { TextButton(onClick = { refresh++ }, enabled = !busy) { Text("Refresh") } },
+        )
         if (busy || acting) LinearProgressIndicator(Modifier.fillMaxWidth())
         message?.let {
             Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp))
@@ -169,108 +172,102 @@ fun ServerScreen(repo: MusicRepository, onBack: () -> Unit) {
 
         LazyColumn(Modifier.fillMaxSize()) {
             // About
-            item { SectionTitle("This server") }
+            item { SectionHeading("This server") }
             item {
-                Part(about) { a ->
-                    InfoLine("Name", a.name ?: "Music Assistant")
-                    InfoLine("Version", a.serverVersion)
-                    InfoLine("Status", a.status?.replaceFirstChar { it.uppercase() } ?: "Running")
-                    InfoLine("Runs as", if (a.homeAssistantAddon) "A Home Assistant add-on" else "A standalone server")
-                    InfoLine("Remote access", if (a.hasRemoteAccess) "On" else "Off")
+                SectionCard {
+                    Part(about) { a ->
+                        InfoLine("Name", a.name ?: "Music Assistant")
+                        InfoLine("Version", a.serverVersion)
+                        InfoLine("Status", a.status?.replaceFirstChar { it.uppercase() } ?: "Running")
+                        InfoLine("Runs as", if (a.homeAssistantAddon) "A Home Assistant add-on" else "A standalone server")
+                        InfoLine("Remote access", if (a.hasRemoteAccess) "On" else "Off")
+                    }
                 }
             }
 
             // Users
-            item { SectionTitle("Users" + (users.value?.let { " (${it.size})" } ?: "")) }
+            item { SectionHeading("Users" + (users.value?.let { " (${it.size})" } ?: "")) }
             item {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Tap a user to turn the account on or off, change the role, set a new password or delete it.",
+                        "Tap a user to manage the account.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
                     )
-                    OutlinedButton(onClick = { showAddUser = true }, enabled = !acting, modifier = Modifier.padding(vertical = 8.dp)) { Text("Add a user") }
+                    OutlinedButton(onClick = { showAddUser = true }, enabled = !acting) { Text("Add a user") }
                 }
             }
             item {
-                Part(users, emptyText = "No users.") { list ->
-                    list.forEach { u ->
-                        Row(Modifier.fillMaxWidth().clickable { selectedUser = u }.padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(u.displayName?.takeIf { it.isNotBlank() } ?: u.username, style = MaterialTheme.typography.titleSmall)
-                                Text(
-                                    "${u.username} · ${u.role.ifBlank { "user" }} · joined ${formatWhen(u.createdAt)}",
-                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            if (UserRules.isSelf(u, myId)) Text("You", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 8.dp))
-                            if (!u.enabled) Text("Disabled", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(end = 4.dp))
-                            Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                SectionCard {
+                    Part(users, emptyText = "No users.") { list ->
+                        list.forEachIndexed { index, u ->
+                            if (index > 0) CardDivider()
+                            CardRow(
+                                title = u.displayName?.takeIf { it.isNotBlank() } ?: u.username,
+                                subtitle = "${u.username} · ${u.role.ifBlank { "user" }} · joined ${formatWhen(u.createdAt)}",
+                                onClick = { selectedUser = u },
+                                leading = { RoundInitial(u.displayName?.takeIf { it.isNotBlank() } ?: u.username) },
+                                trailing = {
+                                    if (UserRules.isSelf(u, myId)) StatusPill("You", MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+                                    else if (!u.enabled) StatusPill("Turned off", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
+                                    Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                },
+                            )
                         }
-                        HorizontalDivider()
                     }
                 }
             }
 
             // Players
-            item { SectionTitle("Players" + (players.value?.let { " (${it.size})" } ?: "")) }
+            item { SectionHeading("Players" + (players.value?.let { " (${it.size})" } ?: "")) }
+            item { SectionNote("Tap a player to turn it on or off, change its settings or forget it.") }
             item {
-                Text(
-                    "Tap a player to turn it on or off, change its settings or forget it.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp),
-                )
-            }
-            item {
-                Part(players, emptyText = "No players.") { list ->
-                    list.sortedWith(compareByDescending<PlayerConfig> { it.enabled }.thenBy { it.displayName.lowercase() }).forEach { p ->
-                        Row(Modifier.fillMaxWidth().clickable { selectedPlayer = p }.padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(p.displayName, style = MaterialTheme.typography.titleSmall)
-                                Text(
-                                    p.provider.replace('_', ' ').replaceFirstChar { it.uppercase() },
-                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            if (!p.enabled) Text("Off", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(end = 4.dp))
-                            Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                SectionCard {
+                    Part(players, emptyText = "No players.") { list ->
+                        list.sortedWith(compareByDescending<PlayerConfig> { it.enabled }.thenBy { it.displayName.lowercase() }).forEachIndexed { index, p ->
+                            if (index > 0) CardDivider()
+                            CardRow(
+                                title = p.displayName,
+                                subtitle = p.provider.replace('_', ' ').replaceFirstChar { it.uppercase() },
+                                muted = !p.enabled,
+                                onClick = { selectedPlayer = p },
+                                leading = { RoundIcon(R.drawable.ic_speaker, active = p.enabled) },
+                                trailing = {
+                                    if (!p.enabled) StatusPill("Off", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
+                                    Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                },
+                            )
                         }
-                        HorizontalDivider()
                     }
                 }
             }
 
             // Tokens
-            item { SectionTitle("Access tokens" + (tokens.value?.let { " (${it.size})" } ?: "")) }
+            item { SectionHeading("Access tokens" + (tokens.value?.let { " (${it.size})" } ?: "")) }
+            item { SectionNote("Tap a token to revoke it. Whoever uses it is signed out.") }
             item {
-                Text(
-                    "Tap a token to revoke it. Whoever uses it is signed out.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp),
-                )
-            }
-            item {
-                Part(tokens, emptyText = "No tokens.") { list ->
-                    list.sortedWith(compareByDescending<AuthToken> { isThisPhone(it, repo.thisTokenName) }.thenBy { it.name.lowercase() }).forEach { t ->
-                        Column(Modifier.fillMaxWidth().clickable { selectedToken = t }.padding(horizontal = 24.dp, vertical = 8.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(t.name.ifBlank { "Unnamed" }, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                                if (isThisPhone(t, repo.thisTokenName)) {
-                                    Text("This phone", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
-                                }
-                            }
-                            Text(
-                                "${tokenKind(t)} · created ${formatWhen(t.createdAt)} · last used ${formatWhen(t.lastUsedAt)}" +
+                SectionCard {
+                    Part(tokens, emptyText = "No tokens.") { list ->
+                        list.sortedWith(compareByDescending<AuthToken> { isThisPhone(it, repo.thisTokenName) }.thenBy { it.name.lowercase() }).forEachIndexed { index, t ->
+                            if (index > 0) CardDivider()
+                            CardRow(
+                                title = t.name.ifBlank { "Unnamed" },
+                                subtitle = "${tokenKind(t)} · created ${formatWhen(t.createdAt)} · last used ${formatWhen(t.lastUsedAt)}" +
                                     (t.expiresAt?.let { " · expires ${formatWhen(it)}" } ?: ""),
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                onClick = { selectedToken = t },
+                                leading = { RoundIcon(R.drawable.ic_key) },
+                                trailing = {
+                                    if (isThisPhone(t, repo.thisTokenName)) StatusPill("This phone", MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+                                    Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                },
                             )
                         }
-                        HorizontalDivider()
                     }
                 }
             }
 
             // Tasks
-            item { SectionTitle("Background tasks" + (tasks.value?.let { " (${it.size})" } ?: "")) }
+            item { SectionHeading("Background tasks" + (tasks.value?.let { " (${it.size})" } ?: "")) }
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
                     Text(
@@ -284,23 +281,24 @@ fun ServerScreen(repo: MusicRepository, onBack: () -> Unit) {
                 }
             }
             item {
-                Part(tasks, emptyText = "No tasks.") { list ->
-                    list.forEach { t ->
-                        Row(Modifier.fillMaxWidth().clickable { selectedTask = t }.padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(t.name.ifBlank { t.id }, style = MaterialTheme.typography.titleSmall)
-                                Text(taskSummary(t), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                taskError(t)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-                            }
-                            Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                SectionCard {
+                    Part(tasks, emptyText = "No tasks.") { list ->
+                        list.forEachIndexed { index, t ->
+                            if (index > 0) CardDivider()
+                            CardRow(
+                                title = t.name.ifBlank { t.id },
+                                subtitle = listOfNotNull(taskSummary(t), taskError(t)).joinToString("\n"),
+                                onClick = { selectedTask = t },
+                                leading = { RoundIcon(R.drawable.ic_refresh) },
+                                trailing = { Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                            )
                         }
-                        HorizontalDivider()
                     }
                 }
             }
 
             // Log
-            item { SectionTitle("Application log") }
+            item { SectionHeading("Application log") }
             item {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
                     OutlinedButton(
@@ -344,62 +342,36 @@ fun ServerScreen(repo: MusicRepository, onBack: () -> Unit) {
 
     // ---- Dialogs ----
     selectedTask?.let { t ->
-        val canSwitchSchedule = t.schedule != null && t.schedule !is kotlinx.serialization.json.JsonNull
-        AlertDialog(
-            onDismissRequest = { selectedTask = null; taskLog = null },
-            title = { Text(t.name.ifBlank { t.id }) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text(taskSummary(t), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    taskError(t)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 6.dp)) }
-                    Spacer(Modifier.height(8.dp))
-                    TextButton(onClick = { selectedTask = null; act("Queued to run next.") { controller.runTask(t.id) } }) { Text("Run now") }
-                    if (t.allowCancel) TextButton(onClick = { selectedTask = null; act("Stopping it.") { controller.cancelTask(t.id) } }) { Text("Stop") }
-                    if (t.allowRetry) TextButton(onClick = { selectedTask = null; act("Retrying.") { controller.retryTask(t.id) } }) { Text("Retry") }
-                    if (canSwitchSchedule) {
-                        TextButton(onClick = { selectedTask = null; act("Automatic runs turned on.") { controller.setTaskEnabled(t.id, true) } }) { Text("Turn automatic runs on") }
-                        TextButton(onClick = { selectedTask = null; act("Automatic runs turned off.") { controller.setTaskEnabled(t.id, false) } }) { Text("Turn automatic runs off") }
-                    }
-                    TextButton(onClick = {
-                        scope.launch {
-                            taskLog = when (val r = controller.taskLog(t.id)) {
-                                is TextResult.Text -> logTail(r.text).ifBlank { "This task has no log." }
-                                is TextResult.Failed -> r.message
-                            }
-                        }
-                    }) { Text("Show its log") }
-                    taskLog?.let {
-                        SelectionContainer {
-                            Text(
-                                it, fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 14.sp,
-                                modifier = Modifier.padding(top = 8.dp).heightIn(max = 240.dp).verticalScroll(rememberScrollState()),
-                            )
-                        }
+        TaskSheet(
+            task = t, log = taskLog,
+            canSwitchSchedule = t.schedule != null && t.schedule !is kotlinx.serialization.json.JsonNull,
+            onRun = { selectedTask = null; taskLog = null; act("Queued to run next.") { controller.runTask(t.id) } },
+            onStop = { selectedTask = null; taskLog = null; act("Stopping it.") { controller.cancelTask(t.id) } },
+            onRetry = { selectedTask = null; taskLog = null; act("Retrying.") { controller.retryTask(t.id) } },
+            onScheduleOn = { selectedTask = null; taskLog = null; act("Automatic runs turned on.") { controller.setTaskEnabled(t.id, true) } },
+            onScheduleOff = { selectedTask = null; taskLog = null; act("Automatic runs turned off.") { controller.setTaskEnabled(t.id, false) } },
+            onShowLog = {
+                scope.launch {
+                    taskLog = when (val r = controller.taskLog(t.id)) {
+                        is TextResult.Text -> logTail(r.text).ifBlank { "This task has no log." }
+                        is TextResult.Failed -> r.message
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { selectedTask = null; taskLog = null }) { Text("Close") } },
+            onClose = { selectedTask = null; taskLog = null },
         )
     }
 
     selectedToken?.let { t ->
         val mine = isThisPhone(t, repo.thisTokenName)
-        AlertDialog(
-            onDismissRequest = { selectedToken = null },
-            title = { Text("Revoke ${t.name.ifBlank { "this token" }}?") },
-            text = {
-                Text(
-                    if (mine) "This is the token this phone uses. Revoking it signs this phone out of Downbeat, and you will need your password to sign in again."
-                    else "Whoever uses this token is signed out and must sign in again. This cannot be undone.",
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    selectedToken = null
-                    act("Revoked.") { controller.revokeToken(t.tokenId) }
-                }) { Text("Revoke", color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = { TextButton(onClick = { selectedToken = null }) { Text("Cancel") } },
+        ConfirmSheet(
+            icon = R.drawable.ic_key,
+            title = "Revoke ${t.name.ifBlank { "this token" }}?",
+            body = if (mine) "This is the token this phone uses. Revoking it signs this phone out of Downbeat, and you will need your password to sign in again."
+            else "Whoever uses this token is signed out and must sign in again. This cannot be undone.",
+            confirmLabel = "Revoke",
+            onConfirm = { selectedToken = null; act("Revoked.") { controller.revokeToken(t.tokenId) } },
+            onCancel = { selectedToken = null },
         )
     }
 
@@ -435,12 +407,12 @@ fun ServerScreen(repo: MusicRepository, onBack: () -> Unit) {
     }
 
     if (confirmClear) {
-        AlertDialog(
-            onDismissRequest = { confirmClear = false },
-            title = { Text("Clear finished tasks?") },
-            text = { Text("This removes finished tasks from the list. Tasks that run on a schedule stay.") },
-            confirmButton = { TextButton(onClick = { confirmClear = false; act("Cleared.") { controller.clearFinishedTasks() } }) { Text("Clear") } },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
+        ConfirmSheet(
+            icon = R.drawable.ic_refresh, title = "Clear finished tasks?",
+            body = "This removes finished tasks from the list. Tasks that run on a schedule stay.",
+            confirmLabel = "Clear", destructive = false,
+            onConfirm = { confirmClear = false; act("Cleared.") { controller.clearFinishedTasks() } },
+            onCancel = { confirmClear = false },
         )
     }
     }
@@ -480,7 +452,7 @@ private fun SectionTitle(title: String) {
 
 @Composable
 private fun InfoLine(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.bodyMedium)
     }
@@ -496,4 +468,13 @@ private fun <T> Part(part: Part<T>, emptyText: String? = null, content: @Composa
         v is List<*> && v.isEmpty() && emptyText != null -> Text(emptyText, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
         else -> Column { content(v) }
     }
+}
+
+/** A small coloured label at the end of a row, such as "You" or "Turned off". */
+@Composable
+private fun StatusPill(text: String, container: androidx.compose.ui.graphics.Color, content: androidx.compose.ui.graphics.Color) {
+    Text(
+        text, style = MaterialTheme.typography.labelMedium, color = content,
+        modifier = Modifier.padding(end = 8.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(container).padding(horizontal = 10.dp, vertical = 3.dp),
+    )
 }

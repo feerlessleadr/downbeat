@@ -33,6 +33,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.painterResource
+import com.feerlessleadr.downbeat.R
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -144,10 +146,7 @@ fun ConfigEditScreen(
     }
 
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { leave() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-            Text("Settings: $name", style = MaterialTheme.typography.titleLarge, maxLines = 1)
-        }
+        ScreenHeader(title = "Settings: $name", subtitle = "Changes are saved only when you press Save.", icon = R.drawable.ic_settings, onBack = { leave() })
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         val f = form
         when {
@@ -189,12 +188,12 @@ fun ConfigEditScreen(
     }
 
     if (confirmDiscard) {
-        AlertDialog(
-            onDismissRequest = { confirmDiscard = false },
-            title = { Text("Discard your changes?") },
-            text = { Text("The changes you made to $name have not been saved.") },
-            confirmButton = { TextButton(onClick = { confirmDiscard = false; onBack() }) { Text("Discard") } },
-            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") } },
+        ConfirmSheet(
+            icon = R.drawable.ic_settings, title = "Discard your changes?",
+            body = "The changes you made to $name have not been saved.",
+            confirmLabel = "Discard", cancelLabel = "Keep editing",
+            onConfirm = { confirmDiscard = false; onBack() },
+            onCancel = { confirmDiscard = false },
         )
     }
 }
@@ -247,16 +246,27 @@ internal fun FieldRow(
             else -> when {
                 entry.options.isNotEmpty() && entry.multiValue -> MultiChoice(entry, form, title)
                 entry.options.isNotEmpty() -> SingleChoice(entry, form, title, problem)
-                else -> OutlinedTextField(
+                else -> {
+                    var showSecret by remember { mutableStateOf(false) }
+                    val secret = entry.type == "secure_string"
+                    PillTextField(
                     value = form.text(entry),
                     onValueChange = { form.setText(entry, it) },
-                    label = { Text(title) },
+                    label = title,
                     singleLine = entry.type != "splitted_string",
                     minLines = if (entry.type == "splitted_string") 3 else 1,
                     readOnly = entry.readOnly,
                     isError = problem != null,
-                    supportingText = { (problem ?: entry.description)?.let { Text(it) } },
-                    visualTransformation = if (entry.type == "secure_string") PasswordVisualTransformation() else VisualTransformation.None,
+                    supportingText = problem ?: entry.description,
+                    trailing = if (secret) ({
+                        IconButton(onClick = { showSecret = !showSecret }) {
+                            Icon(
+                                painterResource(if (showSecret) R.drawable.ic_visibility_off else R.drawable.ic_visibility),
+                                contentDescription = if (showSecret) "Hide the value" else "Show the value",
+                            )
+                        }
+                    }) else null,
+                    visualTransformation = if (secret && !showSecret) PasswordVisualTransformation() else VisualTransformation.None,
                     keyboardOptions = KeyboardOptions(
                         keyboardType = when (entry.type) {
                             "integer" -> KeyboardType.Number
@@ -266,7 +276,8 @@ internal fun FieldRow(
                         },
                     ),
                     modifier = Modifier.fillMaxWidth(),
-                )
+                    )
+                }
             }
         }
         entry.helpLink?.let { link -> if (entry.type != "url") TextButton(onClick = { onOpen(link) }) { Text("Help") } }

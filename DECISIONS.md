@@ -399,3 +399,14 @@
 - **Context**: The owner said "publish it". The first three release runs failed at the new certificate check, before publishing anything, because of script bugs: several build-tools versions on the runner, then different wording in the runner's apksigner output ("V2 Signer: ..."). The certificate fingerprint matched the pinned value every time.
 - **Decision**: Fixed the script, then deleted and recreated the `v1.0.0` tag on the fixed commit. Safe only because no release existed for the earlier attempts; a tag with a published release must never be moved (use a new version instead).
 - **Impact**: v1.0.0 is public: `downbeat-1.0.0.apk` and `SHA256SUMS.txt` at https://github.com/feerlessleadr/downbeat/releases/tag/v1.0.0. The tag now points at the commit that fixed the workflow.
+
+### 2026-11-28, Sign-in screen restyled
+- **Context**: After 1.0 the owner asked for the sign-in screen to match the rest of the app; mockup A was chosen.
+- **Decision**: Centred app mark (the launcher icon drawn in code) and name, a short line, then labelled groups "Server" and "Account" with rounded pill fields (icons, show/hide eye on the password, Done submits), and a rounded Sign in button. A failed sign-in shows in an error card; a notice (for example, why you were signed out) shows in a quiet card.
+- **Impact**: `SignInScreen.kt` only. The password is still not saved in instance state.
+
+### 2026-11-28, Style pass over the remaining screens
+- **Context**: After 1.0 the owner asked for the older screens to match the new look (mockups approved: header card A, card rows, pill fields, sheets).
+- **Decision**: New shared pieces in `Cards.kt`: `ScreenHeader` (the Library header card, with a back arrow), `SectionHeading`, `SectionCard`, `CardRow`, `RoundIcon`, `TickCircle`, `PillTextField`, `ConfirmSheet`. Applied to: the room picker and the Bottom bar and Library tabs editors (rows as cards with round icons and tick circles, "Shown" and "Not shown" groups), the header of Appearance, Music sources, Add a source, provider settings and Server, provider list and Add rows (rounded cards), provider settings fields (pill fields, eye on secrets), the Server screen sections (cards of rows with avatars and pills), task and token pages (a sheet like users and players; token revoke is a confirm sheet), and every pop-up confirmation (sign out, clear queue, remove provider, clear tasks, revoke, discard changes, add provider) as a sheet.
+- **Left as they were**: the "Add a user" and its fields stay a dialog (with pill fields); the Appearance colour rows and a provider's detail buttons keep their layout.
+- **Impact**: `Cards.kt`, `ServerSheets.kt` (new); `RoomPickerScreen`, `CustomizeBarScreen`, `AppearanceScreen`, `ProvidersScreen`, `AddProviderScreen`, `ProviderEditScreen`, `ServerScreen`, `ServerUsersUi`, `QueueSection`, `SettingsScreen`. Not yet seen on a phone.

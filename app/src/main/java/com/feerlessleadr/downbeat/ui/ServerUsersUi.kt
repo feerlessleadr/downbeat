@@ -73,14 +73,14 @@ private fun nameOf(user: AdminUser) = user.displayName?.takeIf { it.isNotBlank()
 @Composable
 fun PasswordField(value: String, onValueChange: (String) -> Unit, label: String, modifier: Modifier = Modifier) {
     var visible by remember { mutableStateOf(false) }
-    OutlinedTextField(
+    PillTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label) },
+        label = label,
         singleLine = true,
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-        trailingIcon = {
+        trailing = {
             IconButton(onClick = { visible = !visible }) {
                 Icon(
                     painterResource(if (visible) R.drawable.ic_visibility_off else R.drawable.ic_visibility),
@@ -339,9 +339,9 @@ fun AddUserDialog(roles: List<String>, onCreate: (username: String, password: St
         title = { Text("Add a user") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedTextField(value = username, onValueChange = { username = it }, label = { Text("Username") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(
-                    value = displayName, onValueChange = { displayName = it }, label = { Text("Name shown (optional)") }, singleLine = true,
+                PillTextField(value = username, onValueChange = { username = it }, label = "Username", modifier = Modifier.fillMaxWidth())
+                PillTextField(
+                    value = displayName, onValueChange = { displayName = it }, label = "Name shown (optional)",
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 )
                 PasswordField(password, { password = it }, "Password", Modifier.fillMaxWidth().padding(top = 8.dp))

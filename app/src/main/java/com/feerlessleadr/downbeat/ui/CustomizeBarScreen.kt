@@ -2,6 +2,7 @@ package com.feerlessleadr.downbeat.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,6 +57,7 @@ fun CustomizeListScreen(
     max: Int,
     label: (String) -> String,
     icon: (String) -> Int,
+    headerIcon: Int,
     current: List<String>,
     onSave: (List<String>) -> Unit,
     onCancel: () -> Unit,
@@ -100,61 +102,64 @@ fun CustomizeListScreen(
         settling = true
     }
 
-    Column(Modifier.fillMaxSize().padding(top = 24.dp)) {
-        Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 24.dp))
-        Text(
-            intro,
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-        )
-        LazyColumn(Modifier.weight(1f), state = listState) {
-            items(order.toList(), key = { it }) { id ->
-                val itemLabel = label(id)
-                val isTicked = id in ticked
-                val isDragged = dragId == id
-                Surface(
-                    modifier = if (isDragged) Modifier.zIndex(1f).graphicsLayer { translationY = dragOffset } else Modifier.animateItem(),
-                    tonalElevation = if (isDragged) 8.dp else 0.dp,
-                    shadowElevation = if (isDragged) 6.dp else 0.dp,
-                ) {
-                    Column {
-                        Row(
-                            Modifier.fillMaxWidth()
-                                .clickable(enabled = isTicked || !atLimit) { regroup(if (isTicked) ticked - id else ticked + id) }
-                                .padding(horizontal = 24.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(checked = isTicked, onCheckedChange = null, enabled = isTicked || !atLimit)
-                            Icon(painterResource(icon(id)), contentDescription = null, modifier = Modifier.padding(start = 12.dp))
-                            Text(itemLabel, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(start = 12.dp))
-                            if (isTicked && ticked.size > 1) {
-                                Box(
-                                    Modifier.size(48.dp).pointerInput(id) {
-                                        detectDragGestures(
-                                            onDragStart = { dragId = id; dragOffset = 0f },
-                                            onDrag = { change, amount -> change.consume(); onDrag(amount.y) },
-                                            onDragEnd = { dragId = null; dragOffset = 0f },
-                                            onDragCancel = { dragId = null; dragOffset = 0f },
-                                        )
-                                    },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(painterResource(R.drawable.ic_drag_handle), contentDescription = "Drag to reorder ${itemLabel}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
+    @Composable
+    fun androidx.compose.foundation.lazy.LazyItemScope.row(id: String) {
+        val itemLabel = label(id)
+        val isTicked = id in ticked
+        val isDragged = dragId == id
+        Box(
+            (if (isDragged) Modifier.zIndex(1f).graphicsLayer { translationY = dragOffset } else Modifier.animateItem())
+                .padding(horizontal = 16.dp, vertical = 3.dp),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant,
+                tonalElevation = if (isDragged) 8.dp else 0.dp, shadowElevation = if (isDragged) 6.dp else 0.dp,
+            ) {
+                CardRow(
+                    title = itemLabel, muted = !isTicked,
+                    onClick = if (isTicked || !atLimit) ({ regroup(if (isTicked) ticked - id else ticked + id) }) else null,
+                    leading = { RoundIcon(icon(id), active = isTicked) },
+                    trailing = {
+                        TickCircle(isTicked, enabled = isTicked || !atLimit)
+                        if (isTicked && ticked.size > 1) {
+                            Box(
+                                Modifier.size(48.dp).pointerInput(id) {
+                                    detectDragGestures(
+                                        onDragStart = { dragId = id; dragOffset = 0f },
+                                        onDrag = { change, amount -> change.consume(); onDrag(amount.y) },
+                                        onDragEnd = { dragId = null; dragOffset = 0f },
+                                        onDragCancel = { dragId = null; dragOffset = 0f },
+                                    )
+                                },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(painterResource(R.drawable.ic_drag_handle), contentDescription = "Drag to reorder $itemLabel", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
-                        HorizontalDivider()
-                    }
-                }
+                    },
+                )
             }
         }
-        Spacer(Modifier.height(8.dp))
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeader(title = title, subtitle = intro, icon = headerIcon)
+        LazyColumn(Modifier.weight(1f), state = listState) {
+            val chosen = order.filter { it in ticked }
+            val rest = order.filter { it !in ticked }
+            item(key = "h-in") { SectionHeading("Shown") }
+            items(chosen, key = { it }) { id -> row(id) }
+            if (rest.isNotEmpty()) item(key = "h-out") { SectionHeading("Not shown") }
+            items(rest, key = { it }) { id -> row(id) }
+            item(key = "end") { Spacer(Modifier.height(8.dp)) }
+        }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onCancel) { Text("Cancel") }
             Spacer(Modifier.weight(1f))
             Button(
                 onClick = { onSave(order.filter { it in ticked }) },
                 enabled = ticked.isNotEmpty(),
+                modifier = Modifier.height(48.dp),
             ) { Text("Done") }
         }
     }
@@ -167,6 +172,7 @@ fun CustomizeBarScreen(current: List<String>, onSave: (List<String>) -> Unit, on
         title = "Bottom bar",
         intro = "Pick up to ${NavConfig.MAX_ITEMS} places for the bar and drag them into the order you like. " +
             "Settings is always the last button. The player bar above it shows whenever music is playing.",
+        headerIcon = R.drawable.ic_nav_library,
         all = NavConfig.ALL, max = NavConfig.MAX_ITEMS,
         label = { destinationFor(it)?.label ?: it }, icon = { destinationFor(it)?.icon ?: R.drawable.ic_music_note },
         current = NavConfig.sanitize(current), onSave = onSave, onCancel = onCancel,
@@ -180,6 +186,7 @@ fun CustomizeLibraryTabsScreen(current: List<String>, onSave: (List<String>) -> 
         title = "Library tabs",
         intro = "Pick which kinds of music the Library shows and drag them into the order you like. " +
             "The counts at the top follow what you pick. At least one must stay.",
+        headerIcon = R.drawable.ic_album,
         all = LibraryTabs.ALL, max = LibraryTabs.ALL.size,
         label = LibraryTabs::label,
         icon = ::libraryTabIcon,

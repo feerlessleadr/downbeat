@@ -27,6 +27,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -153,19 +156,16 @@ fun ProvidersScreen(repo: MusicRepository, onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { if (selected != null) { selectedId = null; message = null } else onBack() }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-            }
-            Text(
-                selected?.name ?: "Music sources and players", style = MaterialTheme.typography.titleLarge,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
-            )
-            if (selected == null) {
+        ScreenHeader(
+            title = selected?.name ?: "Music sources and players",
+            subtitle = if (selected != null) selected.status.label else groups?.let { g -> "${g.sumOf { it.rows.size }} connected" + (updatedAt?.let { " · updated $it" } ?: "") },
+            icon = R.drawable.ic_radio,
+            onBack = { if (selected != null) { selectedId = null; message = null } else onBack() },
+            trailing = if (selected == null) ({
                 TextButton(onClick = { adding = true }) { Text("Add") }
                 TextButton(onClick = { refresh++ }, enabled = !loading) { Text("Refresh") }
-            }
-        }
+            }) else null,
+        )
         if (loading || busy) LinearProgressIndicator(Modifier.fillMaxWidth())
 
         val list = groups
@@ -210,7 +210,7 @@ fun ProvidersScreen(repo: MusicRepository, onBack: () -> Unit) {
                         )
                     }
                     items(group.rows, key = { it.instanceId }) { row ->
-                        Column(Modifier.fillMaxWidth().clickable { selectedId = row.instanceId; message = null }.padding(horizontal = 24.dp, vertical = 10.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable { selectedId = row.instanceId; message = null }.padding(horizontal = 16.dp, vertical = 12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     row.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -233,7 +233,6 @@ fun ProvidersScreen(repo: MusicRepository, onBack: () -> Unit) {
                                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 2.dp))
                             }
                         }
-                        HorizontalDivider()
                     }
                 }
             }
@@ -242,34 +241,28 @@ fun ProvidersScreen(repo: MusicRepository, onBack: () -> Unit) {
 
     val toRemove = selected
     if (confirmRemove && toRemove != null) {
-        AlertDialog(
-            onDismissRequest = { confirmRemove = false },
-            title = { Text("Remove ${toRemove.name}?") },
-            text = {
-                Text(
-                    "This removes ${toRemove.name} from Music Assistant" +
-                        (if (toRemove.type == "music") " and the music it added to your library" else "") +
-                        ". It cannot be undone. You can add it again later, but it will have to be set up from the start.",
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmRemove = false
-                    scope.launch {
-                        busy = true
-                        val failure = controller.remove(toRemove.instanceId)
-                        if (failure != null) {
-                            message = failure
-                        } else {
-                            selectedId = null
-                            delay(800)
-                            load()
-                        }
-                        busy = false
+        ConfirmSheet(
+            icon = R.drawable.ic_delete, title = "Remove ${toRemove.name}?",
+            body = "This removes ${toRemove.name} from Music Assistant" +
+                (if (toRemove.type == "music") " and the music it added to your library" else "") +
+                ". It cannot be undone. You can add it again later, but it will have to be set up from the start.",
+            confirmLabel = "Remove",
+            onConfirm = {
+                confirmRemove = false
+                scope.launch {
+                    busy = true
+                    val failure = controller.remove(toRemove.instanceId)
+                    if (failure != null) {
+                        message = failure
+                    } else {
+                        selectedId = null
+                        delay(800)
+                        load()
                     }
-                }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
+                    busy = false
+                }
             },
-            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Cancel") } },
+            onCancel = { confirmRemove = false },
         )
     }
 }

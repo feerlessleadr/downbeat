@@ -57,14 +57,12 @@ fun SettingsScreen(
 ) {
     var confirmSignOut by remember { mutableStateOf(false) }
     if (confirmSignOut) {
-        AlertDialog(
-            onDismissRequest = { confirmSignOut = false },
-            title = { Text("Sign out?") },
-            text = {
-                Text("This phone will forget your server and its sign-in, and its access on the server is removed. You will need your username and password to sign in again.")
-            },
-            confirmButton = { TextButton(onClick = { confirmSignOut = false; actions.onSignOut() }) { Text("Sign out") } },
-            dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") } },
+        ConfirmSheet(
+            icon = R.drawable.ic_logout, title = "Sign out?",
+            body = "This phone will forget your server and its sign-in, and its access on the server is removed. You will need your username and password to sign in again.",
+            confirmLabel = "Sign out",
+            onConfirm = { confirmSignOut = false; actions.onSignOut() },
+            onCancel = { confirmSignOut = false },
         )
     }
     val host = serverUrl?.toHttpUrlOrNull()?.host ?: serverUrl

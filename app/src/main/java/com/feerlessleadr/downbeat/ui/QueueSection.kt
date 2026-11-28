@@ -282,17 +282,15 @@ fun QueueSection(
     }
 
     if (confirmClear) {
-        AlertDialog(
-            onDismissRequest = { confirmClear = false },
-            title = { Text("Clear the queue?") },
-            text = { Text("This removes all ${serverItems.size} songs and stops playback in these rooms.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmClear = false
-                    act(scope, onError, { reload++ }) { controller.clearQueue(leader) }
-                }) { Text("Clear") }
+        ConfirmSheet(
+            icon = R.drawable.ic_playlist, title = "Clear the queue?",
+            body = "This removes all ${serverItems.size} songs and stops playback in these rooms.",
+            confirmLabel = "Clear queue",
+            onConfirm = {
+                confirmClear = false
+                act(scope, onError, { reload++ }) { controller.clearQueue(leader) }
             },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
+            onCancel = { confirmClear = false },
         )
     }
 }

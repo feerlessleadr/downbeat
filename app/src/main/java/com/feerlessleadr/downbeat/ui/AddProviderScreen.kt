@@ -26,6 +26,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import com.feerlessleadr.downbeat.R
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -88,10 +92,7 @@ fun AddProviderScreen(repo: MusicRepository, controller: ProviderController, onB
     BackHandler { onBack() }
 
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-            Text("Add a music source or player", style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        ScreenHeader(title = "Add a source or player", subtitle = "Pick what to connect to Music Assistant.", icon = R.drawable.ic_radio, onBack = onBack)
         val list = groups
         when {
             error != null -> Text(error ?: "", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(24.dp))
@@ -103,7 +104,7 @@ fun AddProviderScreen(repo: MusicRepository, controller: ProviderController, onB
                         Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 4.dp))
                     }
                     items(items, key = { it.domain }) { p ->
-                        Column(Modifier.fillMaxWidth().clickable { chosen = p }.padding(horizontal = 24.dp, vertical = 10.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable { chosen = p }.padding(horizontal = 16.dp, vertical = 12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(p.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                 if (p.stageLabel.isNotEmpty()) {
@@ -114,7 +115,6 @@ fun AddProviderScreen(repo: MusicRepository, controller: ProviderController, onB
                                 Text(p.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
                             }
                         }
-                        HorizontalDivider()
                     }
                 }
             }
@@ -122,17 +122,13 @@ fun AddProviderScreen(repo: MusicRepository, controller: ProviderController, onB
     }
 
     chosen?.let { p ->
-        AlertDialog(
-            onDismissRequest = { chosen = null },
-            title = { Text("Add ${p.name}?") },
-            text = {
-                Text(
-                    (p.description.takeIf { it.isNotBlank() }?.let { "$it\n\n" } ?: "") +
-                        if (p.hasSetupSteps) "The server will ask for what it needs, step by step." else "This one needs no setup, so it is added right away.",
-                )
-            },
-            confirmButton = { TextButton(onClick = { chosen = null; running = p }) { Text("Add") } },
-            dismissButton = { TextButton(onClick = { chosen = null }) { Text("Cancel") } },
+        ConfirmSheet(
+            icon = R.drawable.ic_radio, title = "Add ${p.name}?",
+            body = (p.description.takeIf { it.isNotBlank() }?.let { "$it\n\n" } ?: "") +
+                if (p.hasSetupSteps) "The server will ask for what it needs, step by step." else "This one needs no setup, so it is added right away.",
+            confirmLabel = "Add", destructive = false,
+            onConfirm = { chosen = null; running = p },
+            onCancel = { chosen = null },
         )
     }
 }
@@ -211,10 +207,7 @@ private fun SetupFlowScreen(provider: AddableProvider, controller: ProviderContr
     }
 
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { leave() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-            Text("Add ${provider.name}", style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        ScreenHeader(title = "Add ${provider.name}", subtitle = provider.description.takeIf { it.isNotBlank() }, icon = R.drawable.ic_radio, onBack = { leave() })
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         val s = step
         when {
