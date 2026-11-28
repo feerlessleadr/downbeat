@@ -47,10 +47,19 @@ jobs:
             -PversionName=${{ steps.version.outputs.name }} -PversionCode=${{ steps.version.outputs.code }}
 
       - name: Name the APK, check its signature, write a checksum
+        env:
+          # The public SHA-256 fingerprint of the release certificate. A build signed by any other key fails here.
+          EXPECTED_CERT_SHA256: 2033539909fb767ab97151bc968624d70dd0904abba4ba3f48303f68ee4a7740
         run: |
           mkdir out
-          cp app/build/outputs/apk/release/app-release.apk "out/downbeat-${{ steps.version.outputs.name }}.apk"
-          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "out/downbeat-${{ steps.version.outputs.name }}.apk" | grep -i "SHA-256"
+          apk="out/downbeat-${{ steps.version.outputs.name }}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$apk"
+          actual=$("$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          echo "Certificate SHA-256: $actual"
+          if [ "$actual" != "$EXPECTED_CERT_SHA256" ]; then
+            echo "The APK is not signed with the Downbeat release key. Stopping." >&2
+            exit 1
+          fi
           (cd out && sha256sum "downbeat-${{ steps.version.outputs.name }}.apk" > SHA256SUMS.txt)
 
       - name: Publish the release

@@ -379,3 +379,18 @@
 - **Options considered**: MIT, Apache-2.0 (patent grant), GPL-3.0 (keeps forks open).
 - **Decision**: MIT, copyright line `feerlessleadr` (no real name in a public repo). All dependencies are Apache-2.0 or similarly permissive, so it is compatible.
 - **Impact**: `LICENSE`, README section.
+
+### 2026-11-28, Required CI check on main
+- **Context**: Planned in the 2026-11-26 security baseline once the CI workflow existed; CI ran green on ae93e39 and the owner approved.
+- **Decision**: Branch protection on main now requires the status check "Build and test" (not strict). Still no force push, no deletion, admins not enforced, no required reviews, so the owner's direct pushes keep working; pull requests (including Dependabot's) can only merge when CI passes.
+- **Impact**: GitHub settings only. If the job in `ci.yml` is renamed, update the required check name too.
+
+### 2026-11-28, Release key lives in C:\keystore
+- **Context**: Choosing where the owner creates the release key.
+- **Decision**: `C:\keystore\downbeat-release.jks`, outside every repo and outside `C:\dev`. Only the location is recorded; the key, its password and the base64 copy are never stored in any file. The four GitHub secrets are set from it using the commands in `docs/release.md`.
+- **Impact**: `docs/release.md` updated; `C:\dev\_docs\WORKSPACE.md` notes the location.
+
+### 2026-11-28, Pinned release certificate
+- **Context**: The release key was created in `C:\keystore`; the owner supplied its public SHA-256 fingerprint.
+- **Decision**: `release.yml` compares the built APK's signer certificate SHA-256 with a pinned value (`EXPECTED_CERT_SHA256`) and stops before publishing if they differ, as the owner's other projects do. The fingerprint is public (visible in every signed APK), so it is stored in the workflow.
+- **Impact**: `.github/workflows/release.yml`, `docs/release.md`, `WORKSPACE.md`. If the key is ever replaced (it must not be), this value must change with it.

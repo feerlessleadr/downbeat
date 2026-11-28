@@ -100,5 +100,6 @@
 - Floating bottom bar with the "Bottom bar names" setting (selected, all, none): built, tests pass, not yet tried on a phone.
 - M8 slice 3 (empty and error states, connection banner): built, tests pass, not yet tried on a phone. M8 is otherwise complete; next is M9 (CI, signed release, README with Obtainium steps).
 - LICENSE (MIT) added, uncommitted with the M9 files.
+- Required check "Build and test" is now on main protection (admins not enforced). Remaining for M9: owner creates the signing key and secrets (docs/release.md); first tag only on "publish it".
 - M9 started: ci.yml, release.yml, README and docs/release.md written locally, nothing pushed. Local shrunk release build passes (debug-signed, installs as .rtest). Next: owner tests that build on the phone, I push and add the required check, owner creates the key and secrets (docs/release.md), tag only on "publish it".
 - Slice 3: tap a user for Turn on or off, Change role, Set a new password, Delete; "Add a user"; your own account and the only administrator are protected (the box says why). To verify with a throwaway account only: create "downbeat-test", try each action, delete it. Check that your own row says "You" and offers no risky action.
