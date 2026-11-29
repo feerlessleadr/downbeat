@@ -12,4 +12,7 @@ Simple, sleek Android client (Kotlin + Jetpack Compose, Material 3) for a Music 
 - Never write the GitHub token anywhere. `gh` lives at `C:\Program Files\GitHub CLI\gh.exe` (not on PATH).
 - Keystore lives outside the repo; secrets go in GitHub repo secrets only. The signing key must never change once released.
 - Ask before destructive or externally visible actions (making the repo public, secrets, releases).
-- Commits: small, `feerlessleadr <github@thecgkg.com>`, `git commit -F <file>`. Tags only when the owner says "publish it".
+- `main` is protected for everyone, the owner included (pull request and passing check "Build and test" required, no admin bypass). Never push to `main` directly. Flow: branch, small commits, push, PR, wait for CI, squash-merge, pull `main`. Run the build command above before opening the PR. Detail and limits: `docs/release.md` ("Day-to-day flow and limits").
+- Commits: small, `feerlessleadr <github@thecgkg.com>`, `git commit -F <file>` (write the message to a scratchpad file).
+- Tags and releases only when the owner says "publish it"; that covers one release only. Never poll or loop `gh` to watch CI or a release run: after pushing or tagging, say the expected time and ask the owner to say "check again", then look once.
+- Changing branch protection, repo visibility, secrets, or the release workflow's pinned certificate needs the owner's explicit yes each time.

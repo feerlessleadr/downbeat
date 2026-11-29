@@ -100,10 +100,10 @@
 - Floating bottom bar with the "Bottom bar names" setting (selected, all, none): built, tests pass, not yet tried on a phone.
 - M8 slice 3 (empty and error states, connection banner): built, tests pass, not yet tried on a phone. M8 is otherwise complete; next is M9 (CI, signed release, README with Obtainium steps).
 - LICENSE (MIT) added, uncommitted with the M9 files.
-- Required check "Build and test" is now on main protection (admins not enforced). Remaining for M9: owner creates the signing key and secrets (docs/release.md); first tag only on "publish it".
+- NEW FLOW (2026-11-28): `main` needs a pull request and the check "Build and test" for everyone, owner included (admins enforced). The first PR under this flow is the docs PR that introduced it; until it merges, treat it as not yet exercised. See docs/release.md.
 - v1.0.0 PUBLISHED 2026-11-28 (signed with the pinned key). M0 to M9 are done. Next: owner installs it via Obtainium and checks it replaces nothing unexpectedly; ideas for later are in docs/roadmap.md (Not in v1).
 - Sign-in screen restyled (option A): built, tests pass, not yet tried on a phone. Style audit of the other screens: see the owner message of 2026-11-28 (editor, picker, admin and form screens still use the older plain look).
 - Style pass over the remaining screens (cards, header card, pill fields, confirm sheets): built, tests pass, not yet tried on a phone, uncommitted (with the sign-in restyle).
-- v1.0.1 release prepared from this work (tests and the shrunk release build pass; the new screens were not hand-tested on a phone before release, at the owner's choice).
+- v1.0.1 PUBLISHED 2026-11-28 (signed with the pinned key; the new screens were not hand-tested on a phone first, at the owner's choice).
 - M9 started: ci.yml, release.yml, README and docs/release.md written locally, nothing pushed. Local shrunk release build passes (debug-signed, installs as .rtest). Next: owner tests that build on the phone, I push and add the required check, owner creates the key and secrets (docs/release.md), tag only on "publish it".
 - Slice 3: tap a user for Turn on or off, Change role, Set a new password, Delete; "Add a user"; your own account and the only administrator are protected (the box says why). To verify with a throwaway account only: create "downbeat-test", try each action, delete it. Check that your own row says "You" and offers no risky action.

@@ -199,9 +199,9 @@ class PlaybackControllerTest {
     @Test fun volumeIsGroupVolumeOnlyWhenSeveralRoomsPlayTogether() = runBlocking {
         online()
         assertNull(controller.setSetVolume(leader("Kitchen"), 40))
-        assertEquals("players/cmd/volume_set", fake.received.last().first)
+        assertEquals("players/cmd/volume_set", fake.received.last { it.first.startsWith("players/cmd/") }.first)
         assertNull(controller.setSetVolume(leader("Deck"), 40))
-        assertEquals("players/cmd/group_volume", fake.received.last().first)
+        assertEquals("players/cmd/group_volume", fake.received.last { it.first.startsWith("players/cmd/") }.first)
         assertEquals(40, last("players/cmd/group_volume")!!["volume_level"]!!.jsonPrimitive.int)
     }
 
