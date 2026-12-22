@@ -210,6 +210,7 @@ class MaClient(
         }
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+            android.util.Log.w("DownbeatConn", "Socket failure (HTTP ${response?.code})", t)
             failPending(MaException(null, t.message ?: "Connection failed"))
             if (_state.value !is MaState.AuthFailed) {
                 _state.value = MaState.Disconnected(t.message ?: "Connection failed")
