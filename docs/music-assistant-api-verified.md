@@ -30,3 +30,16 @@ Companion to `music-assistant-api.md` (research and unauthenticated probe). This
 - Token expiry behavior in practice (the web UI's token screen says long-lived tokens expire after 10 years and do not renew; the API docs said 1 year).
 - Dynamic grouping (`set_members`) and `play_media` in practice: the runs were read-only.
 - Third-party client licenses (listing snippets only).
+
+## Server 2.11.1 (schema 133) check, 2026-12-22
+
+Server updated from 2.10.13 (schema 65). Found by use: durations arrive as `92.0`; fixed with `LenientIntSerializer`.
+Compared the server's public `/api-docs/commands.json` and `schemas.json` with `MaApi.kt` and `Models.kt`:
+- Every command the app uses still exists with the same argument names (read from the code, not run).
+- Every model field the app reads still exists. Only type differences: `duration` fields are now `number` (handled).
+- New and NOT handled (nothing breaks): player types `multi_channel` and `controller` are not shown as rooms
+  (`Rooms.kt` ROOM_TYPES); roles are now custom (`auth/roles`, `auth/scopes`), but the role picker only offers
+  `admin`, `user` and roles already in use; `music/*/library_items` has new `summary` (default true, slimmer items)
+  and `collapse_collections` options, so playlist/radio lists could in theory return collection objects.
+- NOT verified against real 2.11 data (no samples folder, the app's token is never handled by Claude). To close this:
+  run `tools/Sample-MusicAssistant.ps1`, set `DOWNBEAT_SAMPLES`, run `:app:testDebugUnitTest`, and walk the screens.
