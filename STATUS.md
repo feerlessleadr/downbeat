@@ -1,5 +1,6 @@
-# STATUS (2026-11-27)
+# STATUS (2026-12-22)
 
+v1.0.2 prepared 2026-12-22 (Music Assistant 2.11 float-number fix, PR 14 merged). See docs/releases/v1.0.2.md and docs/music-assistant-api-verified.md. The older per-milestone log below is history.
 **Phase:** M2 (rooms complete: power, first-run room picker, revoke token on sign-out) is built and unit-tested (96 tests, 4 skipped without the samples folder) but not yet tried on a phone, and not committed. M0 and M1 are pushed (last pushed commit `881bf07`, the roadmap). Plan: `docs/roadmap.md`.
 
 ## Verified on a real phone (owner)
