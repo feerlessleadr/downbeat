@@ -43,3 +43,7 @@ Compared the server's public `/api-docs/commands.json` and `schemas.json` with `
   and `collapse_collections` options, so playlist/radio lists could in theory return collection objects.
 - NOT verified against real 2.11 data (no samples folder, the app's token is never handled by Claude). To close this:
   run `tools/Sample-MusicAssistant.ps1`, set `DOWNBEAT_SAMPLES`, run `:app:testDebugUnitTest`, and walk the screens.
+- Update 2026-12-22 (evening): real 2.11.1 samples decode (RealSamplesTest, 4 of 4). Debug build on a real phone, read-only
+  walk with no errors logged: Library (albums, artists, playlists, tracks), album page, Playing, queue, Rooms, Settings,
+  Music sources and players, Server (version, users, players). Not exercised: Search with a query, any command that changes
+  playback, rooms, users or providers.
