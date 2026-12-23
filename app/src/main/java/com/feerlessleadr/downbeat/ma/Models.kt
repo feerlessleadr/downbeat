@@ -1,7 +1,10 @@
+@file:UseSerializers(LenientIntSerializer::class)
+
 package com.feerlessleadr.downbeat.ma
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
 import kotlinx.serialization.json.Json
 
 /**

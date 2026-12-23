@@ -330,6 +330,7 @@ class MusicRepository(
                 throw e
             } catch (e: Exception) {
                 currentApi = null
+                android.util.Log.w("DownbeatConn", "Connection attempt failed after the socket opened", e)
             } finally {
                 client.close()
             }

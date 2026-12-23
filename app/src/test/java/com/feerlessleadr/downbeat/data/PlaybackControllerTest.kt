@@ -144,9 +144,9 @@ class PlaybackControllerTest {
 
     @Test fun anItemWithoutAUriIsRefusedWithoutAskingTheServer() = runBlocking {
         online()
-        val before = fake.received.size
         assertEquals("That item can't be played.", controller.playItem(leader("Kitchen"), track.copy(uri = "")))
-        assertEquals(before, fake.received.size)
+        // Background traffic (queue and player refreshes) can arrive at any time, so check the one command that matters, not a total.
+        assertTrue(fake.received.none { it.first == "player_queues/play_media" })
     }
 
     @Test fun aServerRefusalComesBackAsMessage() = runBlocking {
